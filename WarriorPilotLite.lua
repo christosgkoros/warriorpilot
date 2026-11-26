@@ -865,10 +865,18 @@ local GUIDE_ZONES = {
     { 25, 27, "Duskwood (Darkshire), Ashenvale" },
     { 27, 30, "Wetlands, Hillsbrad Foothills, Duskwood" },
     { 30, 36, "Arathi, Stranglethorn, Desolace, Alterac" },
-    { 36, 40, "Riverglades, Shen'dralas, Dustwallow, Badlands" },
+    { 36, 40, "Dustwallow, Badlands, Desolace" },
     { 40, 48, "Tanaris, Feralas, Hinterlands, Searing Gorge" },
     { 48, 55, "Un'Goro, Felwood, Azshara, Blasted Lands" },
-    { 55, 61, "Burning Steppes, Plaguelands, Winterspring, Hyjal" },
+    { 55, 61, "Burning Steppes, Plaguelands, Winterspring" },
+}
+-- Zones new in Forever, recommended ahead of the classic route while your level
+-- fits (both factions). Zephras Isle is left out: only Skyborne start there.
+-- { from, to, name, note }
+local GUIDE_NEW_ZONES = {
+    { 36, 44, "Riverglades", "contested; Krol'dok Stronghold dungeon at 40" },
+    { 40, 45, "Shen'dralas" },
+    { 60, 60, "Mount Hyjal", "south from Winterspring through Darkwhisper Gorge" },
 }
 -- { from, to, name, note, questID that marks it done (optional) }
 local GUIDE_DUNGEONS = {
@@ -1346,6 +1354,21 @@ local function BuildGuide()
             end
         end
     end
+    -- Forever's new zones go first while your level fits; the classic route
+    -- stays listed as the alternative.
+    local newZones, notes = {}, {}
+    for _, zone in ipairs(GUIDE_NEW_ZONES) do
+        if InBand(level, zone) then
+            newZones[#newZones+1] = string.format("%s (%d-%d)", zone[3], zone[1], zone[2])
+            if zone[4] then notes[#notes+1] = zone[3] .. ": " .. zone[4] end
+        elseif zone[1] > level and not guide.nextNew then
+            guide.nextNew = string.format("%s at %d", zone[3], zone[1])
+        end
+    end
+    if #newZones > 0 then
+        guide.route, guide.zone = guide.zone, "New: " .. table.concat(newZones, ", ")
+    end
+    guide.zoneNotes = notes
     -- Any other quest whose objectives are done.
     local finished = {}
     for questID, entry in pairs(log) do
@@ -1376,6 +1399,17 @@ local function AnnounceTalents(onScreen)
     local text = "Talent point" .. (guide.talents > 1 and "s" or "") .. ": " .. TalentNow(guide)
     if onScreen then Notice(text, { 1, 0.77, 0.42 }) end
     Print(text .. (guide.build and (" (" .. guide.build .. " leveling build, /wpl talents)") or ""))
+end
+
+-- On the level-up that opens a new Forever zone: say so in chat and on screen.
+local function AnnounceNewZones(level)
+    for _, zone in ipairs(GUIDE_NEW_ZONES) do
+        if zone[1] == level then
+            local text = string.format("New zone open: %s (%d-%d)", zone[3], zone[1], zone[2])
+            Notice(text, { 0.4, 0.9, 1 })
+            Print(text .. (zone[4] and (": " .. zone[4]) or ""))
+        end
+    end
 end
 
 local function GuideLines(guide)
@@ -1430,7 +1464,12 @@ local function ShowGuide()
     if #guide.finished > 0 then Print("  Done, turn in: " .. table.concat(guide.finished, ", ")) end
     for _, text in ipairs(guide.todo) do Print("  Quest: " .. text) end
     for _, text in ipairs(guide.pickup) do Print("  Pick up: " .. text) end
-    if guide.zone then Print("  Zone: " .. guide.zone .. (guide.nextZone and ("; then " .. guide.nextZone) or "")) end
+    if guide.zone then
+        Print("  Zone: " .. guide.zone .. (guide.route and ("; or " .. guide.route) or "")
+            .. (guide.nextZone and ("; then " .. guide.nextZone) or ""))
+    end
+    for _, text in ipairs(guide.zoneNotes) do Print("  New zone: " .. text) end
+    if guide.nextNew then Print("  Next new zone: " .. guide.nextNew) end
     for _, text in ipairs(guide.dungeons) do Print("  Dungeon: " .. text) end
     for _, text in ipairs(guide.focus) do Print("  Focus: " .. text) end
 end
@@ -1820,7 +1859,10 @@ events:SetScript("OnEvent", function(self, event, ...)
         -- The XP snapshot may still be from the previous level here. Sample a moment
         -- later so the gain shows without waiting for the next kill; SampleXP
         -- ignores stale values, so this can't double-count.
-        C_Timer.After(1, function() SampleXP(); guideDirty = true; WPL.Refresh(); AnnounceTalents(true) end)
+        C_Timer.After(1, function()
+            SampleXP(); guideDirty = true; WPL.Refresh(); AnnounceTalents(true)
+            if newLevel then AnnounceNewZones(newLevel) end
+        end)
         if labels.tip then labels.tip:SetText(AddonTip()) end
     elseif event == "PLAYER_DEAD" then
         session.deaths = session.deaths + 1

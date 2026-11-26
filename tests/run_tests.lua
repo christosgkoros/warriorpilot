@@ -786,6 +786,34 @@ test("updates the zone, dungeon and skills as you level", function()
     has(stepsText(), "Dungeon  Blackfathom Deeps (22-28)", "level 23 dungeon")
 end)
 
+test("recommends Forever's new zones ahead of the classic route", function()
+    login({ level = 41 })
+    has(stepsText(), "Zone  New: Riverglades (36-44), Shen'dralas (40-45)", "HUD zone")
+    local out = wow.slash("guide")
+    has(out, "Zone: New: Riverglades (36-44), Shen'dralas (40-45); or Tanaris, Feralas, Hinterlands, Searing Gorge (40-48)",
+        "classic route as the alternative")
+    has(out, "New zone: Riverglades: contested; Krol'dok Stronghold dungeon at 40", "note")
+    has(out, "Next new zone: Mount Hyjal at 60", "next new zone")
+
+    login({ level = 20 })
+    has(stepsText(), "Zone  Redridge Mountains (Lakeshire) (18-21)", "classic route until a new zone fits")
+    has(wow.slash("guide"), "Next new zone: Riverglades at 36", "names the next new zone")
+
+    login({ level = 41, faction = "Horde" })
+    has(stepsText(), "Zone  New: Riverglades", "new zones for both factions")
+end)
+
+test("announces a new zone on the level-up that opens it", function()
+    login({ level = 35 })
+    wow.chat = {}
+    levelUp(36, 0, 60000)
+    wow.fire("PLAYER_LEVEL_UP", 36)
+    wow.advance(1)
+    eq(wow.alerts[#wow.alerts], "New zone open: Riverglades (36-44)", "center screen")
+    has(table.concat(wow.chat, "\n"), "New zone open: Riverglades (36-44): contested", "chat")
+    has(stepsText(), "Zone  New: Riverglades (36-44)", "HUD")
+end)
+
 test("reminds about unspent talent points first and keeps four lines", function()
     level12({ talentPoints = 2, items = { [6800] = 1 },
         quests = { { questID = 1681, title = "Ironband's Compound" }, { questID = 96393, title = "Old Ironforge Incursion" } } })
