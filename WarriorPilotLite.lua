@@ -28,7 +28,6 @@ local FIGHT = {
     minWindow = 3,      -- need at least this much history before predicting
     minDrop = 5,        -- you must have lost this much health % in the window to be "losing"
     margin = 1.25,      -- you must be clearly losing before it says flee
-    fleeEnemies = 4,    -- this many enemies on you (solo) is a flee
     fleeEliteLevels = 2, -- a solo elite this many levels above you is a flee
     riskyLevels = 3,    -- a normal mob this many levels above you is risky
     lowHealthPct = 30,  -- with no prediction available, flee below this health
@@ -611,20 +610,16 @@ local function IsSolo()
     return not (IsInGroup and Yes(IsInGroup()))
 end
 
--- Risk visible at the pull: enemy count, target level and elite status.
+-- Risk visible at the pull: target level and elite status. How many mobs are on
+-- you is never shown; the health race weighs them by the damage they do.
 -- Returns 0 ok / 1 risky / 2 flee, the reasons, and whether the target is skull-level.
-local function AssessPull(enemies)
+local function AssessPull()
     local level, reasons = 0, {}
     local function add(danger, reason)
         level = math.max(level, danger)
         reasons[#reasons+1] = reason
     end
     local solo = IsSolo()
-    if solo and enemies >= FIGHT.fleeEnemies then
-        add(2, enemies .. " enemies on you")
-    elseif solo and enemies >= 2 then
-        add(1, enemies .. " enemies")
-    end
     if not IsLiveEnemy("target") then return level, reasons, false end
     local targetLevel, myLevel = Number(UnitLevel("target")), Number(UnitLevel("player"))
     if targetLevel == -1 then return 2, reasons, true end
@@ -713,18 +708,11 @@ local function EndFight()
 end
 
 -- Runs every second in combat: a verdict on the readiness line, a red HUD border
--- while it says flee, one center-screen flee warning + sound per fight, and a
--- center-screen warning whenever adds join you while solo.
+-- while it says flee, and one center-screen flee warning + sound per fight.
 local function RefreshFight()
-    fight = fight or { samples = {}, alerted = false, enemies = 1 }
+    fight = fight or { samples = {}, alerted = false }
     local enemies = EnemiesOnYou()
-    -- Highest count seen, so a nameplate flickering in and out doesn't re-alert.
-    local adds = 0
-    if enemies > fight.enemies then
-        adds = IsSolo() and enemies - fight.enemies or 0
-        fight.enemies = enemies
-    end
-    local pullLevel, reasons, skull = AssessPull(enemies)
+    local pullLevel, reasons, skull = AssessPull()
     local raceLevel, raceText = HealthRace(math.max(1, enemies))
 
     local level, text
@@ -753,12 +741,7 @@ local function RefreshFight()
 
     SetReadiness(text, FIGHT_COLORS[level])
     SetBorder(level == 2 and FIGHT_COLORS[2] or BORDER_COLOR)
-    if adds > 0 then
-        -- Adds always get a warning that carries the verdict, flee or not.
-        if level == 2 then fight.alerted = true end
-        FightAlert(string.format("+%d add%s! %s", adds, adds > 1 and "s" or "", text),
-            FIGHT_COLORS[math.max(level, 1)])
-    elseif level == 2 and not fight.alerted then
+    if level == 2 and not fight.alerted then
         fight.alerted = true
         FightAlert(text, FIGHT_COLORS[2])
     end

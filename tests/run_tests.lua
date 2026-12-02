@@ -473,18 +473,12 @@ test("counts every enemy on you, not just the target", function()
     eq(ready(), "FLEE! You die in ~14s, enemies in ~25s", "three enemies") -- first reading was 1 enemy
 end)
 
-test("warns at the pull about many enemies, before any health data", function()
+test("never reports how many enemies are on you", function()
     pull(mob())
     for i = 1, 4 do wow.state.units["nameplate" .. i] = mob({ guid = "m" .. i }) end
     wow.advance(1)
-    eq(ready(), "FLEE! 4 enemies on you", "four enemies")
-    eq(#wow.alerts, 1, "alert")
-
-    pull(mob())
-    wow.state.units.nameplate1 = mob({ guid = "a" })
-    wow.state.units.nameplate2 = mob({ guid = "b" })
-    wow.advance(1)
-    eq(ready(), "Risky: 2 enemies", "two enemies")
+    eq(ready(), "Fight looks OK", "four enemies, no count warning")
+    eq(#wow.alerts, 0, "no alert")
 end)
 
 -- `count` adds show up on nameplates 2.. (nameplate1 is the first mob).
@@ -501,8 +495,9 @@ test("judges flee the moment adds join, from the damage one mob was doing", func
 
     addsJoin(2)
     trade(9, 10, 1) -- 3%/s per mob, now three of them
-    eq(wow.alerts[1], "+2 adds! " .. ready(), "adds alert carries the verdict")
     has(ready(), "FLEE! You die in ~", "verdict")
+    eq(#wow.alerts, 1, "one flee alert")
+    eq(wow.alerts[1], ready(), "alert is the verdict, no add count")
     eq(#wow.sounds, 1, "alert sound")
     trade(9, 10, 2)
     eq(#wow.alerts, 1, "no second flee alert")
@@ -514,31 +509,9 @@ test("says fight on when you can still win against the adds", function()
     trade(1, 15, 4)
     addsJoin(2)
     trade(3, 15, 1)
-    has(wow.alerts[1], "+2 adds! Winning: you ~", "adds alert")
+    has(ready(), "Winning: you ~", "verdict")
+    eq(#wow.alerts, 0, "no alert")
     eq(border()[1], 0.32, "border stays normal")
-end)
-
-test("adds alerts ignore flickering nameplates and groups", function()
-    pull(mob())
-    wow.state.units.nameplate1 = mob({ guid = "mob" })
-    trade(1, 5, 4)
-    addsJoin(1)
-    wow.advance(1)
-    eq(#wow.alerts, 1, "one add")
-    wow.state.units.nameplate2 = nil
-    wow.advance(1)
-    addsJoin(1)
-    wow.advance(1)
-    eq(#wow.alerts, 1, "a flickering nameplate doesn't re-alert")
-    addsJoin(2)
-    wow.advance(1)
-    eq(#wow.alerts, 2, "a genuinely new add alerts")
-
-    pull(mob(), { inGroup = true })
-    wow.state.units.nameplate1 = mob({ guid = "mob" })
-    addsJoin(2)
-    wow.advance(1)
-    eq(#wow.alerts, 0, "no adds alert in a group")
 end)
 
 test("flags a skull-level target as flee right away", function()
