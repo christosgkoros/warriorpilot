@@ -8,17 +8,31 @@ local wow = require("wowmock")
 local ADDON = dir .. "/../WarriorPilotLite.lua"
 
 local tests = {}
-local function test(name, fn) tests[#tests+1] = { name = name, fn = fn } end
+local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
 
 local function fail(msg, level) error(msg, (level or 1) + 2) end
 local function eq(actual, expected, what)
     if actual ~= expected then
-        fail(string.format("%s: expected %q, got %q", what or "value", tostring(expected), tostring(actual)))
+        fail(
+            string.format(
+                "%s: expected %q, got %q",
+                what or "value",
+                tostring(expected),
+                tostring(actual)
+            )
+        )
     end
 end
 local function has(text, needle, what)
     if type(text) ~= "string" or not text:find(needle, 1, true) then
-        fail(string.format("%s: expected to contain %q, got %q", what or "text", needle, tostring(text)))
+        fail(
+            string.format(
+                "%s: expected to contain %q, got %q",
+                what or "text",
+                needle,
+                tostring(text)
+            )
+        )
     end
 end
 local function hasNot(text, needle, what)
@@ -43,7 +57,8 @@ local function levelUp(level, xp, xpMax)
     wow.state.level, wow.state.xp, wow.state.xpMax = level, xp, xpMax
 end
 local function shoutActive(secondsLeft)
-    wow.state.auras = { { name = "Battle Shout", spellId = 6673, expirationTime = wow.state.now + secondsLeft } }
+    wow.state.auras =
+        { { name = "Battle Shout", spellId = 6673, expirationTime = wow.state.now + secondsLeft } }
 end
 local function loot(itemID, name, count)
     local link = string.format("|cffffffff|Hitem:%d::::::::|h[%s]|h|r", itemID, name)
@@ -90,7 +105,8 @@ end)
 test("defaults the HUD away from screen center", function()
     login()
     local p = rawget(_G.WarriorPilotLiteFrame, "point")
-    eq(p[2], -420, "x"); eq(p[3], 120, "y")
+    eq(p[2], -420, "x")
+    eq(p[3], 120, "y")
 end)
 
 ---------------------------------------------------------------------------
@@ -224,7 +240,9 @@ end)
 
 test("caps history at 100 sessions, dropping the oldest", function()
     local history = {}
-    for i = 1, 100 do history[i] = { xpGained = i, duration = 600 } end
+    for i = 1, 100 do
+        history[i] = { xpGained = i, duration = 600 }
+    end
     local db = { history = history, session = { xpGained = 999, duration = 600 } }
     wow.login(ADDON, db)
     eq(#db.history, 100, "history length")
@@ -233,10 +251,20 @@ test("caps history at 100 sessions, dropping the oldest", function()
 end)
 
 test("restores a session saved by 1.1.0 without the newer fields", function()
-    local db = { session = {
-        xpGained = 10, duration = 50, startedAt = 1, lastXP = 100, lastXPMax = 1000,
-        lastLevel = 10, deaths = 0, miningCasts = 0, oreLooted = 0, ores = {},
-    } }
+    local db = {
+        session = {
+            xpGained = 10,
+            duration = 50,
+            startedAt = 1,
+            lastXP = 100,
+            lastXPMax = 1000,
+            lastLevel = 10,
+            deaths = 0,
+            miningCasts = 0,
+            oreLooted = 0,
+            ores = {},
+        },
+    }
     wow.load(ADDON, db)
     wow.fire("PLAYER_ENTERING_WORLD", false, true)
     has(sources(), "quests 0", "sources")
@@ -361,8 +389,11 @@ test("skips the Battle Shout check when unknown or unreadable", function()
 end)
 
 test("warns about low health, worn gear and full bags together", function()
-    login({ health = 40, durability = { [16] = { 10, 100 }, [5] = { 80, 100 } },
-            bags = { [0] = { 2, 0 }, [1] = { 20, 0x0400 } } }) -- bag 1 is a profession bag
+    login({
+        health = 40,
+        durability = { [16] = { 10, 100 }, [5] = { 80, 100 } },
+        bags = { [0] = { 2, 0 }, [1] = { 20, 0x0400 } },
+    }) -- bag 1 is a profession bag
     shoutActive(120)
     wow.advance(1)
     eq(ready(), "Eat/bandage (40% HP)  ·  Repair soon (10%)  ·  Bags: 2 free", "readiness")
@@ -407,8 +438,11 @@ end)
 
 local RED = { 1.0, 0.25, 0.22 }
 local function mob(fields)
-    local u = { level = 10, health = 100, healthMax = 100, guid = "mob", inCombat = true, threat = 3 }
-    for k, v in pairs(fields or {}) do u[k] = v end
+    local u =
+        { level = 10, health = 100, healthMax = 100, guid = "mob", inCombat = true, threat = 3 }
+    for k, v in pairs(fields or {}) do
+        u[k] = v
+    end
     return u
 end
 local function pull(target, overrides)
@@ -475,7 +509,9 @@ end)
 
 test("never reports how many enemies are on you", function()
     pull(mob())
-    for i = 1, 4 do wow.state.units["nameplate" .. i] = mob({ guid = "m" .. i }) end
+    for i = 1, 4 do
+        wow.state.units["nameplate" .. i] = mob({ guid = "m" .. i })
+    end
     wow.advance(1)
     eq(ready(), "Fight looks OK", "four enemies, no count warning")
     eq(#wow.alerts, 0, "no alert")
@@ -483,7 +519,9 @@ end)
 
 -- `count` adds show up on nameplates 2.. (nameplate1 is the first mob).
 local function addsJoin(count)
-    for i = 2, count + 1 do wow.state.units["nameplate" .. i] = mob({ guid = "add" .. i }) end
+    for i = 2, count + 1 do
+        wow.state.units["nameplate" .. i] = mob({ guid = "add" .. i })
+    end
 end
 
 test("judges flee the moment adds join, from the damage one mob was doing", function()
@@ -586,7 +624,9 @@ local function trackingMenu(withTreasure)
         { name = "Find Herbs", spellID = 2383, active = false },
         { name = "Find Minerals", spellID = 2580, active = false },
     }
-    if withTreasure then menu[#menu+1] = { name = "Find Treasure", spellID = 2481, active = false } end
+    if withTreasure then
+        menu[#menu + 1] = { name = "Find Treasure", spellID = 2481, active = false }
+    end
     return menu
 end
 local function tracked(name)
@@ -650,11 +690,15 @@ end)
 test("keeps only Find Minerals when the game allows one tracking type at a time", function()
     login({ tracking = trackingMenu(true), exclusiveTracking = true })
     wow.chat = {}
-    for _ = 1, 60 do wow.advance(1) end
+    for _ = 1, 60 do
+        wow.advance(1)
+    end
     eq(tracked("Find Minerals"), true, "minerals wins")
     eq(tracked("Find Treasure"), false, "treasure given up")
     local calls = #wow.trackingCalls
-    for _ = 1, 60 do wow.advance(1) end
+    for _ = 1, 60 do
+        wow.advance(1)
+    end
     eq(#wow.trackingCalls, calls, "stops switching back and forth")
     has(table.concat(wow.chat, "\n"), "keeping Find Minerals on", "explains once")
 end)
@@ -683,11 +727,17 @@ end)
 -- Next steps guide
 ---------------------------------------------------------------------------
 
-local TRAINER = { WARRIOR = {
-    [1] = { [6673] = { cost = 10, rank = 1 } },
-    [12] = { [72] = { cost = 900, rank = 1 }, [5242] = { cost = 900, rank = 2 }, [7384] = { cost = 900, rank = 1 } },
-    [14] = { [6572] = { cost = 1100, rank = 1 }, [1160] = { cost = 1100, rank = 1 } },
-} }
+local TRAINER = {
+    WARRIOR = {
+        [1] = { [6673] = { cost = 10, rank = 1 } },
+        [12] = {
+            [72] = { cost = 900, rank = 1 },
+            [5242] = { cost = 900, rank = 2 },
+            [7384] = { cost = 900, rank = 1 },
+        },
+        [14] = { [6572] = { cost = 1100, rank = 1 }, [1160] = { cost = 1100, rank = 1 } },
+    },
+}
 -- The HUD's NEXT STEPS lines, top to bottom, without color codes.
 local function steps()
     local lines = {}
@@ -700,7 +750,9 @@ end
 local function stepsText() return table.concat(steps(), "\n") end
 local function level12(overrides)
     local state = { level = 12, trainer = TRAINER }
-    for k, v in pairs(overrides or {}) do state[k] = v end
+    for k, v in pairs(overrides or {}) do
+        state[k] = v
+    end
     login(state)
 end
 
@@ -708,7 +760,11 @@ test("lists trainer skills you can learn now, with the cost, and the zone", func
     level12()
     local lines = steps()
     eq(lines[1], "Train  Battle Shout 2, Overpower, Shield Bash (27s)", "train")
-    eq(lines[2], "Zone  Loch Modan (Thelsamar), or Westfall / Darkshore (12-18)", "zone after the actions")
+    eq(
+        lines[2],
+        "Zone  Loch Modan (Thelsamar), or Westfall / Darkshore (12-18)",
+        "zone after the actions"
+    )
     eq(lines[3], "", "unused lines stay empty")
 end)
 
@@ -720,7 +776,10 @@ end)
 
 test("puts quests ready to turn in first, and drops them once turned in", function()
     level12({
-        quests = { { questID = 1681, title = "Ironband's Compound" }, { questID = 267, title = "The Trogg Threat" } },
+        quests = {
+            { questID = 1681, title = "Ironband's Compound" },
+            { questID = 267, title = "The Trogg Threat" },
+        },
         items = { [6800] = 1 },
     })
     eq(steps()[1], "Turn in  Umbral Ore to Tormus Deepforge (Ironforge)", "item in bags")
@@ -733,8 +792,11 @@ test("puts quests ready to turn in first, and drops them once turned in", functi
 end)
 
 test("guides the Hall of Thanes run until its quest is turned in", function()
-    level12({ level = 13, known = { [6673] = true, [72] = true, [5242] = true, [7384] = true },
-        quests = { { questID = 96393, title = "Old Ironforge Incursion" } } })
+    level12({
+        level = 13,
+        known = { [6673] = true, [72] = true, [5242] = true, [7384] = true },
+        quests = { { questID = 96393, title = "Old Ironforge Incursion" } },
+    })
     has(stepsText(), "Quest  Hall of Thanes: kill Durgen Dirgehammer", "quest")
     has(stepsText(), "Dungeon  Hall of Thanes (13-18)", "dungeon")
 
@@ -763,13 +825,20 @@ test("recommends Forever's new zones ahead of the classic route", function()
     login({ level = 41 })
     has(stepsText(), "Zone  New: Riverglades (36-44), Shen'dralas (40-45)", "HUD zone")
     local out = wow.slash("guide")
-    has(out, "Zone: New: Riverglades (36-44), Shen'dralas (40-45); or Tanaris, Feralas, Hinterlands, Searing Gorge (40-48)",
-        "classic route as the alternative")
+    has(
+        out,
+        "Zone: New: Riverglades (36-44), Shen'dralas (40-45); or Tanaris, Feralas, Hinterlands, Searing Gorge (40-48)",
+        "classic route as the alternative"
+    )
     has(out, "New zone: Riverglades: contested; Krol'dok Stronghold dungeon at 40", "note")
     has(out, "Next new zone: Mount Hyjal at 60", "next new zone")
 
     login({ level = 20 })
-    has(stepsText(), "Zone  Redridge Mountains (Lakeshire) (18-21)", "classic route until a new zone fits")
+    has(
+        stepsText(),
+        "Zone  Redridge Mountains (Lakeshire) (18-21)",
+        "classic route until a new zone fits"
+    )
     has(wow.slash("guide"), "Next new zone: Riverglades at 36", "names the next new zone")
 
     login({ level = 41, faction = "Horde" })
@@ -788,8 +857,14 @@ test("announces a new zone on the level-up that opens it", function()
 end)
 
 test("reminds about unspent talent points first and keeps four lines", function()
-    level12({ talentPoints = 2, items = { [6800] = 1 },
-        quests = { { questID = 1681, title = "Ironband's Compound" }, { questID = 96393, title = "Old Ironforge Incursion" } } })
+    level12({
+        talentPoints = 2,
+        items = { [6800] = 1 },
+        quests = {
+            { questID = 1681, title = "Ironband's Compound" },
+            { questID = 96393, title = "Old Ironforge Incursion" },
+        },
+    })
     local lines = steps()
     eq(lines[1], "Talents  Spend 2 points", "talents")
     eq(lines[2], "Turn in  Umbral Ore to Tormus Deepforge (Ironforge)", "turn in")
@@ -801,21 +876,36 @@ end)
 local function talentTabs(spent)
     spent = spent or {}
     local function t(name, tier, column, maxRank, prereq)
-        return { name = name, tier = tier, column = column, maxRank = maxRank, rank = spent[name], prereq = prereq }
+        return {
+            name = name,
+            tier = tier,
+            column = column,
+            maxRank = maxRank,
+            rank = spent[name],
+            prereq = prereq,
+        }
     end
     return {
-        { talents = {
-            t("Improved Rend", 1, 1, 3), t("Deflection", 1, 2, 5),
-            t("Improved Tactical Mastery", 2, 1, 3), t("Anger Management", 2, 2, 1),
-            t("Deep Wounds", 3, 1, 3), t("Two-Handed Specialization", 3, 2, 5),
-            t("Bloodthrill", 4, 1, 2, { 3, 1 }), t("Spearing Strike", 4, 2, 1),
-        } },
+        {
+            talents = {
+                t("Improved Rend", 1, 1, 3),
+                t("Deflection", 1, 2, 5),
+                t("Improved Tactical Mastery", 2, 1, 3),
+                t("Anger Management", 2, 2, 1),
+                t("Deep Wounds", 3, 1, 3),
+                t("Two-Handed Specialization", 3, 2, 5),
+                t("Bloodthrill", 4, 1, 2, { 3, 1 }),
+                t("Spearing Strike", 4, 2, 1),
+            },
+        },
         { talents = { t("Cruelty", 1, 1, 5), t("Booming Voice", 1, 2, 5) } },
         { talents = { t("Shield Specialization", 1, 1, 5), t("Iron Will", 1, 2, 5) } },
     }
 end
 local function talentLine()
-    for _, line in ipairs(steps()) do if line:find("^Talents") then return line end end
+    for _, line in ipairs(steps()) do
+        if line:find("^Talents") then return line end
+    end
 end
 
 test("names the next leveling talent for your unspent points", function()
@@ -824,22 +914,42 @@ test("names the next leveling talent for your unspent points", function()
     login({ level = 14, talentPoints = 5, talentTabs = talentTabs() })
     eq(talentLine(), "Talents  Improved Rend 3/3, Deflection 2/5", "Deflection capped until tier 2")
     login({ level = 16, talentPoints = 7, talentTabs = talentTabs() })
-    eq(talentLine(), "Talents  Improved Rend 3/3, Deflection 2/5, Improved Tactical Mastery 2/3", "tier 2 opens")
+    eq(
+        talentLine(),
+        "Talents  Improved Rend 3/3, Deflection 2/5, Improved Tactical Mastery 2/3",
+        "tier 2 opens"
+    )
 end)
 
 test("plans the next points through tiers and prerequisites", function()
-    login({ level = 20, talentPoints = 1,
-        talentTabs = talentTabs({ ["Improved Rend"] = 3, ["Deflection"] = 3, ["Improved Tactical Mastery"] = 3,
-            ["Anger Management"] = 1 }) })
+    login({
+        level = 20,
+        talentPoints = 1,
+        talentTabs = talentTabs({
+            ["Improved Rend"] = 3,
+            ["Deflection"] = 3,
+            ["Improved Tactical Mastery"] = 3,
+            ["Anger Management"] = 1,
+        }),
+    })
     eq(talentLine(), "Talents  Deep Wounds 1/3", "tier 3")
     local out = wow.slash("talents")
     has(out, "Talents: Deep Wounds 1/3", "now")
-    has(out, "Next talents (Arms): Deep Wounds 3/3, Two-Handed Specialization 3/5", "Bloodthrill waits for Deep Wounds 3/3 and tier 4")
+    has(
+        out,
+        "Next talents (Arms): Deep Wounds 3/3, Two-Handed Specialization 3/5",
+        "Bloodthrill waits for Deep Wounds 3/3 and tier 4"
+    )
 end)
 
 test("leaves points past the plan to you", function()
-    login({ level = 20, talentPoints = 2, talentTabs = {
-        { talents = { { name = "Improved Rend", tier = 1, column = 1, maxRank = 1 } } } } })
+    login({
+        level = 20,
+        talentPoints = 2,
+        talentTabs = {
+            { talents = { { name = "Improved Rend", tier = 1, column = 1, maxRank = 1 } } },
+        },
+    })
     eq(talentLine(), "Talents  Improved Rend 1/1, +1 your pick", "rest is yours")
 end)
 
@@ -851,15 +961,29 @@ test("announces the talent pick when you level up", function()
     wow.fire("PLAYER_LEVEL_UP", 11)
     wow.advance(1)
     eq(wow.alerts[#wow.alerts], "Talent point: Improved Rend 1/3", "center screen")
-    has(table.concat(wow.chat, "\n"), "Talent point: Improved Rend 1/3 (Arms leveling build", "chat")
+    has(
+        table.concat(wow.chat, "\n"),
+        "Talent point: Improved Rend 1/3 (Arms leveling build",
+        "chat"
+    )
 end)
 
 test("picks the build from your spent points, your weapons, or /wpl build", function()
-    login({ level = 12, talentPoints = 1, talentTabs = talentTabs(), equipped = { [17] = 2129 },
-        equipLocs = { [2129] = "INVTYPE_SHIELD" } })
+    login({
+        level = 12,
+        talentPoints = 1,
+        talentTabs = talentTabs(),
+        equipped = { [17] = 2129 },
+        equipLocs = { [2129] = "INVTYPE_SHIELD" },
+    })
     eq(talentLine(), "Talents  Shield Specialization 1/5", "shield: Protection")
-    login({ level = 12, talentPoints = 1, talentTabs = talentTabs({ ["Improved Rend"] = 2 }),
-        equipped = { [17] = 2129 }, equipLocs = { [2129] = "INVTYPE_SHIELD" } })
+    login({
+        level = 12,
+        talentPoints = 1,
+        talentTabs = talentTabs({ ["Improved Rend"] = 2 }),
+        equipped = { [17] = 2129 },
+        equipLocs = { [2129] = "INVTYPE_SHIELD" },
+    })
     eq(talentLine(), "Talents  Improved Rend 3/3", "spent points win over the shield")
     wow.slash("build fury")
     wow.advance(1)
@@ -872,10 +996,16 @@ end)
 -- Forever's modern talent tree: the game marks what's open.
 local function traitNodes(ranks)
     ranks = ranks or {}
-    local function n(name, maxRank, open) return { name = name, rank = ranks[name], maxRank = maxRank, open = open } end
+    local function n(name, maxRank, open)
+        return { name = name, rank = ranks[name], maxRank = maxRank, open = open }
+    end
     return {
-        n("Improved Rend", 3, true), n("Deflection", 5, true), n("Improved Tactical Mastery", 3, false),
-        n("Mortal Strike", 1, false), n("Shield Specialization", 5, true), n("Cruelty", 5, true),
+        n("Improved Rend", 3, true),
+        n("Deflection", 5, true),
+        n("Improved Tactical Mastery", 3, false),
+        n("Mortal Strike", 1, false),
+        n("Shield Specialization", 5, true),
+        n("Cruelty", 5, true),
     }
 end
 
@@ -930,14 +1060,21 @@ test("works without TrainerSpells and skips the Alliance route for the Horde", f
 end)
 
 test("/wpl guide prints every next step", function()
-    level12({ items = { [6800] = 1 }, quests = { { questID = 1681, title = "Ironband's Compound" } } })
+    level12({
+        items = { [6800] = 1 },
+        quests = { { questID = 1681, title = "Ironband's Compound" } },
+    })
     local out = wow.slash("guide")
     has(out, "Next steps at level 12:", "header")
     has(out, "Train now: Battle Shout 2, Overpower, Shield Bash (27s)", "train")
     has(out, "New skills at 14: Demoralizing Shout, Revenge", "next")
     has(out, "Turn in: Umbral Ore to Tormus Deepforge", "turn in")
     hasNot(out, "Pick up: Important Heirlooms", "Hall of Thanes pickups wait for level 13")
-    has(out, "Zone: Loch Modan (Thelsamar), or Westfall / Darkshore (12-18); then Redridge Mountains (Lakeshire) at 18", "zones")
+    has(
+        out,
+        "Zone: Loch Modan (Thelsamar), or Westfall / Darkshore (12-18); then Redridge Mountains (Lakeshire) at 18",
+        "zones"
+    )
     has(out, "Focus: Weapon damage is nearly all of your damage", "focus")
 end)
 
@@ -976,7 +1113,9 @@ test("has plenty of tips, each short enough for the tip bar", function()
         wow.slash("tip")
         local text = tip()
         assert(#text <= 90, string.format("tip too long (%d chars): %s", #text, text))
-        if not seen[text] then seen[text], count = true, count + 1 end
+        if not seen[text] then
+            seen[text], count = true, count + 1
+        end
     end
     assert(count >= 50, "only " .. count .. " distinct tips")
 end)

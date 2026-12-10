@@ -8,26 +8,39 @@ local M = {}
 M.SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
 
 local SPELL_NAMES = {
-    [2575] = "Mining", [2576] = "Mining", [3564] = "Mining", [10248] = "Mining",
-    [2580] = "Find Minerals", [2656] = "Smelting",
-    [6673] = "Battle Shout", [11551] = "Battle Shout",
-    [7384] = "Overpower", [78] = "Heroic Strike",
+    [2575] = "Mining",
+    [2576] = "Mining",
+    [3564] = "Mining",
+    [10248] = "Mining",
+    [2580] = "Find Minerals",
+    [2656] = "Smelting",
+    [6673] = "Battle Shout",
+    [11551] = "Battle Shout",
+    [7384] = "Overpower",
+    [78] = "Heroic Strike",
     [2481] = "Find Treasure",
-    [72] = "Shield Bash", [5242] = "Battle Shout", [6572] = "Revenge", [1160] = "Demoralizing Shout",
+    [72] = "Shield Bash",
+    [5242] = "Battle Shout",
+    [6572] = "Revenge",
+    [1160] = "Demoralizing Shout",
 }
 
 local function defaultState()
     return {
         now = 1000,
         class = "WARRIOR",
-        level = 10, xp = 100, xpMax = 1000,
-        health = 100, healthMax = 100,
-        rage = 0, rageMax = 100,
+        level = 10,
+        xp = 100,
+        xpMax = 1000,
+        health = 100,
+        healthMax = 100,
+        rage = 0,
+        rageMax = 100,
         inCombat = false,
         dead = false,
         known = { [6673] = true }, -- Battle Shout
-        auras = {},                -- list of { name =, spellId =, expirationTime = }
-        durability = {},           -- [slot] = { current, maximum }
+        auras = {}, -- list of { name =, spellId =, expirationTime = }
+        durability = {}, -- [slot] = { current, maximum }
         bags = { [0] = { 16, 0 }, [1] = { 10, 0 } }, -- [bag] = { freeSlots, bagType }
         inGroup = false,
         -- Other units by token ("target", "nameplate1", ...): { level, health, healthMax,
@@ -36,12 +49,12 @@ local function defaultState()
         -- Minimap tracking menu: list of { name, spellID, active }.
         tracking = {},
         exclusiveTracking = false, -- Classic rule: turning one on turns the others off
-        blockTracking = false,     -- SetTracking is protected: blocked, nothing changes
-        casting = nil,             -- name of the spell being cast, or nil
+        blockTracking = false, -- SetTracking is protected: blocked, nothing changes
+        casting = nil, -- name of the spell being cast, or nil
         faction = "Alliance",
-        quests = {},          -- quest log: list of { questID, title, complete }
+        quests = {}, -- quest log: list of { questID, title, complete }
         completedQuests = {}, -- [questID] = true once turned in
-        items = {},           -- [itemID] = count in your bags
+        items = {}, -- [itemID] = count in your bags
         talentPoints = 0,
         -- Talent tabs: list of { talents = list of { name, tier, column, rank, maxRank,
         -- prereq = { tier, column } } }.
@@ -49,24 +62,31 @@ local function defaultState()
         -- Forever's modern talents (C_Traits), or nil for the classic API above:
         -- list of { name, rank, maxRank, open }; `open` = the game lets you take a rank.
         traitNodes = nil,
-        traitPoints = 0,      -- unspent, from the tree currency
-        specSpent = nil,      -- { arms, fury, protection } points spent
-        equipped = {},        -- [inventory slot] = itemID
-        equipLocs = {},       -- [itemID] = "INVTYPE_SHIELD", ...
-        trainer = nil,        -- TrainerSpellsBuiltin, as the TrainerSpells addon defines it
+        traitPoints = 0, -- unspent, from the tree currency
+        specSpent = nil, -- { arms, fury, protection } points spent
+        equipped = {}, -- [inventory slot] = itemID
+        equipLocs = {}, -- [itemID] = "INVTYPE_SHIELD", ...
+        trainer = nil, -- TrainerSpellsBuiltin, as the TrainerSpells addon defines it
     }
 end
 
 -- Generic UI object: unknown methods are no-ops, known ones record state.
 local Methods = {}
 local ObjectMT = {
-    __index = function(_, key) return Methods[key] or function() end end,
+    __index = function(_, key)
+        return Methods[key] or function() end
+    end,
 }
 
 local function newObject(kind, name, parent)
     local object = setmetatable({
-        kind = kind, name = name, parent = parent,
-        scripts = {}, events = {}, shown = true, mouse = true,
+        kind = kind,
+        name = name,
+        parent = parent,
+        scripts = {},
+        events = {},
+        shown = true,
+        mouse = true,
     }, ObjectMT)
     if kind == "FontString" then table.insert(M.fontStrings, object) end
     if kind ~= "FontString" and kind ~= "Texture" then table.insert(M.frames, object) end
@@ -88,7 +108,9 @@ function Methods:IsShown() return self.shown end
 function Methods:EnableMouse(enabled) self.mouse = enabled and true or false end
 function Methods:SetValue(value) self.value = value end
 function Methods:SetBackdropBorderColor(r, g, b) self.border = { r, g, b } end
-function Methods:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
+function Methods:SetMinMaxValues(lo, hi)
+    self.min, self.max = lo, hi
+end
 function Methods:GetCenter() return 0, 0 end
 function Methods:CreateFontString() return newObject("FontString", nil, self) end
 function Methods:CreateTexture() return newObject("Texture", nil, self) end
@@ -129,14 +151,25 @@ local function installGlobals(db)
         return u and u[field]
     end
     _G.UnitExists = function(token) return token == "player" or s.units[token] ~= nil end
-    _G.UnitCanAttack = function(_, token) local u = s.units[token]; return u ~= nil and u.hostile ~= false end
+    _G.UnitCanAttack = function(_, token)
+        local u = s.units[token]
+        return u ~= nil and u.hostile ~= false
+    end
     _G.UnitIsDead = function(token) return unit(token, s.dead, "dead") or false end
-    _G.UnitGUID = function(token) local u = s.units[token]; return u and (u.guid or token) end
-    _G.UnitClassification = function(token) return unit(token, "normal", "classification") or "normal" end
+    _G.UnitGUID = function(token)
+        local u = s.units[token]
+        return u and (u.guid or token)
+    end
+    _G.UnitClassification = function(token)
+        return unit(token, "normal", "classification") or "normal"
+    end
     _G.UnitThreatSituation = function(_, token) return unit(token, nil, "threat") end
     _G.UnitIsUnit = function(a, b)
         local base = b == "player" and a:match("^(.+)target$")
-        if base then local u = s.units[base]; return u ~= nil and u.targetsPlayer == true end
+        if base then
+            local u = s.units[base]
+            return u ~= nil and u.targetsPlayer == true
+        end
         return a == b
     end
     _G.IsInGroup = function() return s.inGroup end
@@ -156,10 +189,12 @@ local function installGlobals(db)
         if d then return d[1], d[2] end
     end
 
-    _G.C_Spell = { GetSpellName = function(id)
-        local node = s.traitNodes and s.traitNodes[id - 90000]
-        return node and node.name or SPELL_NAMES[id]
-    end }
+    _G.C_Spell = {
+        GetSpellName = function(id)
+            local node = s.traitNodes and s.traitNodes[id - 90000]
+            return node and node.name or SPELL_NAMES[id]
+        end,
+    }
     _G.C_UnitAuras = {
         GetAuraDataByIndex = function(_, index) return s.auras[index] end,
     }
@@ -180,11 +215,16 @@ local function installGlobals(db)
                 return
             end
             if on and s.exclusiveTracking then
-                for _, info in ipairs(s.tracking) do info.active = false end
+                for _, info in ipairs(s.tracking) do
+                    info.active = false
+                end
             end
             s.tracking[index].active = on
             -- The game reports the change a moment later, not inside the call.
-            table.insert(M.timers, { at = s.now, fn = function() M.fire("MINIMAP_UPDATE_TRACKING") end })
+            table.insert(
+                M.timers,
+                { at = s.now, fn = function() M.fire("MINIMAP_UPDATE_TRACKING") end }
+            )
         end,
     }
     _G.UnitFactionGroup = function() return s.faction end
@@ -200,17 +240,28 @@ local function installGlobals(db)
         _G.C_ClassTalents = { GetActiveConfigID = function() return 77 end }
         _G.C_Traits = {
             GetConfigInfo = function(id) return { ID = id, name = "Warrior", treeIDs = { 5 } } end,
-            GetTreeCurrencyInfo = function() return { { traitCurrencyID = 1, quantity = s.traitPoints, spent = 0 } } end,
+            GetTreeCurrencyInfo = function()
+                return { { traitCurrencyID = 1, quantity = s.traitPoints, spent = 0 } }
+            end,
             GetTreeNodes = function()
                 local ids = {}
-                for i in ipairs(s.traitNodes) do ids[i] = 1000 + i end
+                for i in ipairs(s.traitNodes) do
+                    ids[i] = 1000 + i
+                end
                 return ids
             end,
             GetNodeInfo = function(_, nodeID)
                 local n = s.traitNodes[nodeID - 1000]
-                return { ID = nodeID, currentRank = n.rank or 0, maxRanks = n.maxRank, isVisible = true,
-                    canPurchaseRank = n.open == true and s.traitPoints > 0, isAvailable = n.open == true,
-                    meetsEdgeRequirements = true, entryIDs = { nodeID - 1000 } }
+                return {
+                    ID = nodeID,
+                    currentRank = n.rank or 0,
+                    maxRanks = n.maxRank,
+                    isVisible = true,
+                    canPurchaseRank = n.open == true and s.traitPoints > 0,
+                    isAvailable = n.open == true,
+                    meetsEdgeRequirements = true,
+                    entryIDs = { nodeID - 1000 },
+                }
             end,
             GetEntryInfo = function(_, entryID) return { definitionID = entryID, maxRanks = 1 } end,
             GetDefinitionInfo = function(definitionID) return { spellID = 90000 + definitionID } end,
@@ -240,7 +291,9 @@ local function installGlobals(db)
             return q and { questID = q.questID, title = q.title, isHeader = false }
         end,
         IsComplete = function(id)
-            for _, q in ipairs(s.quests) do if q.questID == id then return q.complete == true end end
+            for _, q in ipairs(s.quests) do
+                if q.questID == id then return q.complete == true end
+            end
             return false
         end,
         IsQuestFlaggedCompleted = function(id) return s.completedQuests[id] == true end,
@@ -261,7 +314,9 @@ end
 -- and `state` to keep the game world (clock, XP, ...) from before a /reload.
 function M.load(addonPath, db, overrides, state)
     M.state = state or defaultState()
-    for key, value in pairs(overrides or {}) do M.state[key] = value end
+    for key, value in pairs(overrides or {}) do
+        M.state[key] = value
+    end
     M.frames, M.fontStrings, M.chat, M.timers, M.alerts, M.sounds = {}, {}, {}, {}, {}, {}
     M.trackingCalls = {}
     installGlobals(db)
@@ -300,7 +355,11 @@ function M.advance(seconds)
     local pending = M.timers
     M.timers = {}
     for _, timer in ipairs(pending) do
-        if timer.at <= M.state.now then timer.fn() else table.insert(M.timers, timer) end
+        if timer.at <= M.state.now then
+            timer.fn()
+        else
+            table.insert(M.timers, timer)
+        end
     end
     local panel = _G.WarriorPilotLiteFrame
     if panel and panel.scripts.OnUpdate then panel.scripts.OnUpdate(panel, 1) end

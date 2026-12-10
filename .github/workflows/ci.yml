@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STYLUA_VERSION: 2.6.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LuaJIT and luacheck
+        run: sudo apt-get update && sudo apt-get install -y luajit lua-check
+      - name: Install StyLua
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o stylua.zip "https://github.com/JohnnyMorganz/StyLua/releases/download/v${STYLUA_VERSION}/stylua-linux-x86_64.zip"
+          unzip -q stylua.zip -d "$HOME/.local/bin"
+          rm stylua.zip
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: stylua --version
+      - run: make format-check
+      - run: make lint
+      - run: make test

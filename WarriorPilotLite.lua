@@ -13,10 +13,10 @@ local RECENT_WINDOW = 600
 
 -- Between-pulls readiness thresholds (checked out of combat only).
 local READY = {
-    healthPct = 60,     -- eat/bandage below this before the next pull
+    healthPct = 60, -- eat/bandage below this before the next pull
     durabilityPct = 25, -- warn when the most-worn item drops below this
-    freeBagSlots = 3,   -- warn at or below this many free general bag slots
-    shoutSeconds = 20,  -- warn when Battle Shout has less than this left
+    freeBagSlots = 3, -- warn at or below this many free general bag slots
+    shoutSeconds = 20, -- warn when Battle Shout has less than this left
 }
 local BATTLE_SHOUT_ID = 6673 -- rank 1; buffs are matched by name so every rank counts
 local battleShoutName
@@ -24,20 +24,20 @@ local battleShoutName
 -- In-combat danger check. It only reads values the game hasn't made secret;
 -- anything it can't read is skipped, so it never guesses from hidden data.
 local FIGHT = {
-    window = 8,         -- seconds of health history used to predict who drops first
-    minWindow = 3,      -- need at least this much history before predicting
-    minDrop = 5,        -- you must have lost this much health % in the window to be "losing"
-    margin = 1.25,      -- you must be clearly losing before it says flee
+    window = 8, -- seconds of health history used to predict who drops first
+    minWindow = 3, -- need at least this much history before predicting
+    minDrop = 5, -- you must have lost this much health % in the window to be "losing"
+    margin = 1.25, -- you must be clearly losing before it says flee
     fleeEliteLevels = 2, -- a solo elite this many levels above you is a flee
-    riskyLevels = 3,    -- a normal mob this many levels above you is risky
-    lowHealthPct = 30,  -- with no prediction available, flee below this health
+    riskyLevels = 3, -- a normal mob this many levels above you is risky
+    lowHealthPct = 30, -- with no prediction available, flee below this health
 }
 local FIGHT_COLORS = {
-    [0] = {0.55, 0.85, 0.55},
-    [1] = {1.0, 0.62, 0.25},
-    [2] = {1.0, 0.25, 0.22},
+    [0] = { 0.55, 0.85, 0.55 },
+    [1] = { 1.0, 0.62, 0.25 },
+    [2] = { 1.0, 0.25, 0.22 },
 }
-local BORDER_COLOR = {0.32, 0.35, 0.40}
+local BORDER_COLOR = { 0.32, 0.35, 0.40 }
 local fight -- { samples = {...}, alerted = bool } while in combat
 
 local WPL = {}
@@ -55,10 +55,18 @@ local levelMark
 local levelMarkLevel
 
 local ORE = {
-    [2770] = "Copper", [2771] = "Tin", [2775] = "Silver",
-    [2772] = "Iron", [2776] = "Gold", [3858] = "Mithril",
-    [7911] = "Truesilver", [10620] = "Thorium", [11370] = "Dark Iron",
-    [3340] = "Incendicite", [4278] = "Lesser Bloodstone", [18562] = "Elementium",
+    [2770] = "Copper",
+    [2771] = "Tin",
+    [2775] = "Silver",
+    [2772] = "Iron",
+    [2776] = "Gold",
+    [3858] = "Mithril",
+    [7911] = "Truesilver",
+    [10620] = "Thorium",
+    [11370] = "Dark Iron",
+    [3340] = "Incendicite",
+    [4278] = "Lesser Bloodstone",
+    [18562] = "Elementium",
 }
 
 -- Mining gathering casts are matched by spell NAME (as GatherMate2 does), so every
@@ -91,33 +99,72 @@ local TIPS = {
 
     -- Abilities, shown once learned
     { text = "Use Charge to open a fight: it closes distance, stuns and gives Rage.", spell = 100 },
-    { text = "Rend pays off on longer fights; skip it on mobs that die in a few hits.", spell = 772 },
+    {
+        text = "Rend pays off on longer fights; skip it on mobs that die in a few hits.",
+        spell = 772,
+    },
     { text = "Thunder Clap slows the attacks of nearby enemies when you pull two.", spell = 6343 },
     { text = "Use Hamstring to stop fleeing enemies from pulling extra mobs.", spell = 1715 },
-    { text = "Bloodrage trades a little health for Rage; use it right after Charge.", spell = 2687 },
+    {
+        text = "Bloodrage trades a little health for Rage; use it right after Charge.",
+        spell = 2687,
+    },
     { text = "Overpower is cheap and can't be dodged: use it right after a dodge.", spell = 7384 },
     { text = "Shield Bash interrupts spellcasters, but needs a shield equipped.", spell = 72 },
-    { text = "Demoralizing Shout lowers enemy attack power; worth it against groups.", spell = 1160 },
-    { text = "In Defensive Stance, Revenge hits hard after you block, dodge or parry.", spell = 6572 },
-    { text = "Switching stances costs most of your Rage; only switch when it's worth it.", spell = 71 },
-    { text = "Sunder Armor is mostly for tanking; solo, spend Rage on damage instead.", spell = 7386 },
+    {
+        text = "Demoralizing Shout lowers enemy attack power; worth it against groups.",
+        spell = 1160,
+    },
+    {
+        text = "In Defensive Stance, Revenge hits hard after you block, dodge or parry.",
+        spell = 6572,
+    },
+    {
+        text = "Switching stances costs most of your Rage; only switch when it's worth it.",
+        spell = 71,
+    },
+    {
+        text = "Sunder Armor is mostly for tanking; solo, spend Rage on damage instead.",
+        spell = 7386,
+    },
     { text = "In groups, Taunt pulls a mob off the healer instantly.", spell = 355 },
     { text = "Disarm cuts the damage of armed humanoids; great against hard elites.", spell = 676 },
     { text = "Cleave replaces Heroic Strike when two enemies stand together.", spell = 845 },
     { text = "Retaliation can save a bad multi-mob pull; it has a long cooldown.", spell = 20230 },
-    { text = "Intimidating Shout fears nearby enemies, but they may run into more mobs.", spell = 5246 },
-    { text = "Execute turns spare Rage into big damage once the target is below 20%.", spell = 5308 },
-    { text = "Shield Wall heavily cuts damage taken for a few seconds; needs a shield.", spell = 871 },
-    { text = "Berserker Stance adds crit but you take more damage; best solo with a 2H.", spell = 2458 },
+    {
+        text = "Intimidating Shout fears nearby enemies, but they may run into more mobs.",
+        spell = 5246,
+    },
+    {
+        text = "Execute turns spare Rage into big damage once the target is below 20%.",
+        spell = 5308,
+    },
+    {
+        text = "Shield Wall heavily cuts damage taken for a few seconds; needs a shield.",
+        spell = 871,
+    },
+    {
+        text = "Berserker Stance adds crit but you take more damage; best solo with a 2H.",
+        spell = 2458,
+    },
     { text = "Intercept is a Charge you can use in combat to catch runners.", spell = 20252 },
     { text = "Slam pauses your swing: cast it right after an auto-attack lands.", spell = 1464 },
-    { text = "Berserker Rage breaks and prevents Fear: save it for mobs that fear.", spell = 18499 },
-    { text = "Whirlwind hits up to four nearby enemies; pull two or three mobs for it.", spell = 1680 },
+    {
+        text = "Berserker Rage breaks and prevents Fear: save it for mobs that fear.",
+        spell = 18499,
+    },
+    {
+        text = "Whirlwind hits up to four nearby enemies; pull two or three mobs for it.",
+        spell = 1680,
+    },
     { text = "Pummel interrupts casters from Berserker Stance, no shield needed.", spell = 6552 },
     { text = "Sweeping Strikes with Cleave or Whirlwind makes two-mob pulls fast.", spell = 12292 },
     { text = "Mortal Strike is your main damage button: use it on cooldown.", spell = 12294 },
     { text = "Bloodthirst is your main damage button and heals you a little.", spell = 23881 },
-    { text = "Recklessness makes every hit crit for a short time; save it for emergencies.", spell = 1719 },
+    {
+        text = "Recklessness makes every hit crit for a short time; save it for emergencies.",
+        spell = 1719,
+    },
 
     -- Route, upkeep and economy
     { text = "Mining is usually fastest when its nodes sit near your quest route." },
@@ -143,9 +190,7 @@ local function Print(message)
     end
 end
 
-local function Secret(value)
-    return issecretvalue and issecretvalue(value)
-end
+local function Secret(value) return issecretvalue and issecretvalue(value) end
 
 local function Number(value)
     if type(value) == "number" and not Secret(value) then return value end
@@ -173,9 +218,7 @@ local function FormatNumber(number)
     return tostring(math.floor(number))
 end
 
-local function GetElapsed()
-    return session and math.max(1, GetTime() - session.startedAt) or 1
-end
+local function GetElapsed() return session and math.max(1, GetTime() - session.startedAt) or 1 end
 
 local function XPPerHour()
     return session and math.floor(session.xpGained * 3600 / GetElapsed() + 0.5) or 0
@@ -185,15 +228,21 @@ local function RecentXPPerHour()
     if not session then return 0 end
     local cutoff = GetTime() - RECENT_WINDOW
     local recent = session.recent
-    while recent[1] and recent[1].t < cutoff do table.remove(recent, 1) end
+    while recent[1] and recent[1].t < cutoff do
+        table.remove(recent, 1)
+    end
     local sum = 0
-    for _, entry in ipairs(recent) do sum = sum + entry.xp end
+    for _, entry in ipairs(recent) do
+        sum = sum + entry.xp
+    end
     return math.floor(sum * 3600 / math.min(RECENT_WINDOW, GetElapsed()) + 0.5)
 end
 
 local function FormatETA(seconds)
     local minutes = math.ceil(seconds / 60)
-    if minutes >= 60 then return string.format("%dh %02dm", math.floor(minutes / 60), minutes % 60) end
+    if minutes >= 60 then
+        return string.format("%dh %02dm", math.floor(minutes / 60), minutes % 60)
+    end
     return string.format("%dm", minutes)
 end
 
@@ -287,7 +336,9 @@ local function ArchiveSession(stored)
         oreLooted = stored.oreLooted,
         ores = stored.ores,
     })
-    while #saved.history > MAX_HISTORY do table.remove(saved.history, 1) end
+    while #saved.history > MAX_HISTORY do
+        table.remove(saved.history, 1)
+    end
 end
 
 local function StartSession(isReloadingUi)
@@ -315,7 +366,7 @@ local function SampleXP()
     local level = Number(UnitLevel("player"))
     if not xp or not xpMax or not level then return end
 
-    local gained = 0
+    local gained
     if level > session.lastLevel then
         -- XP max grows every level; if it hasn't changed yet the XP values are stale.
         if xpMax == session.lastXPMax then return end
@@ -369,9 +420,9 @@ local function MakeBar(parent, y, fill)
 end
 
 local function MakeMetric(parent, x, y, caption)
-    local left = MakeLabel(parent, caption, 10, {0.60, 0.66, 0.72})
+    local left = MakeLabel(parent, caption, 10, { 0.60, 0.66, 0.72 })
     left:SetPoint("TOPLEFT", x, y)
-    local value = MakeLabel(parent, "0", 17, {0.96, 0.97, 0.98})
+    local value = MakeLabel(parent, "0", 17, { 0.96, 0.97, 0.98 })
     value:SetPoint("TOPLEFT", x, y - 15)
     return value
 end
@@ -413,9 +464,9 @@ local function BuildPanel()
     accent:SetPoint("TOPRIGHT", 0, 0)
     accent:SetHeight(4)
 
-    local title = MakeLabel(panel, "WARRIORPILOT", 15, {1.0, 0.77, 0.39})
+    local title = MakeLabel(panel, "WARRIORPILOT", 15, { 1.0, 0.77, 0.39 })
     title:SetPoint("TOPLEFT", 18, -17)
-    local lite = MakeLabel(panel, "LITE  /  FOREVER", 9, {0.57, 0.64, 0.71})
+    local lite = MakeLabel(panel, "LITE  /  FOREVER", 9, { 0.57, 0.64, 0.71 })
     lite:SetPoint("TOPRIGHT", -32, -21)
 
     local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
@@ -427,42 +478,42 @@ local function BuildPanel()
         Print("Hidden. Type /wpl show to reopen.")
     end)
 
-    labels.name = MakeLabel(panel, "", 11, {0.75, 0.81, 0.88})
+    labels.name = MakeLabel(panel, "", 11, { 0.75, 0.81, 0.88 })
     labels.name:SetPoint("TOPLEFT", 18, -42)
 
-    labels.rage = MakeLabel(panel, "RAGE", 10, {0.78, 0.82, 0.86})
+    labels.rage = MakeLabel(panel, "RAGE", 10, { 0.78, 0.82, 0.86 })
     labels.rage:SetPoint("TOPLEFT", 18, -65)
-    rageBar = MakeBar(panel, -80, {0.85, 0.29, 0.25})
+    rageBar = MakeBar(panel, -80, { 0.85, 0.29, 0.25 })
 
-    labels.xp = MakeLabel(panel, "XP", 10, {0.78, 0.82, 0.86})
+    labels.xp = MakeLabel(panel, "XP", 10, { 0.78, 0.82, 0.86 })
     labels.xp:SetPoint("TOPLEFT", 18, -105)
-    labels.ttl = MakeLabel(panel, "", 10, {0.66, 0.71, 0.78})
+    labels.ttl = MakeLabel(panel, "", 10, { 0.66, 0.71, 0.78 })
     labels.ttl:SetPoint("TOPRIGHT", -18, -105)
     labels.ttl:SetJustifyH("RIGHT")
-    xpBar = MakeBar(panel, -120, {0.38, 0.65, 0.95})
+    xpBar = MakeBar(panel, -120, { 0.38, 0.65, 0.95 })
 
     labels.xphr = MakeMetric(panel, 18, -148, "XP / HOUR (LAST 10 MIN)")
     labels.total = MakeMetric(panel, 165, -148, "SESSION XP")
     labels.deaths = MakeMetric(panel, 18, -193, "DEATHS")
     labels.mine = MakeMetric(panel, 165, -193, "MINING CASTS")
 
-    labels.ores = MakeLabel(panel, "Ore looted: 0", 11, {0.83, 0.85, 0.91})
+    labels.ores = MakeLabel(panel, "Ore looted: 0", 11, { 0.83, 0.85, 0.91 })
     labels.ores:SetPoint("TOPLEFT", 18, -237)
-    labels.clock = MakeLabel(panel, "00:00", 11, {0.66, 0.71, 0.78})
+    labels.clock = MakeLabel(panel, "00:00", 11, { 0.66, 0.71, 0.78 })
     labels.clock:SetPoint("TOPRIGHT", -18, -237)
 
-    labels.sources = MakeLabel(panel, "", 11, {0.83, 0.85, 0.91})
+    labels.sources = MakeLabel(panel, "", 11, { 0.83, 0.85, 0.91 })
     labels.sources:SetPoint("TOPLEFT", 18, -256)
 
-    labels.ready = MakeLabel(panel, "", 11, {0.55, 0.85, 0.55})
+    labels.ready = MakeLabel(panel, "", 11, { 0.55, 0.85, 0.55 })
     labels.ready:SetPoint("TOPLEFT", 18, -278)
     labels.ready:SetWidth(274)
 
-    local steps = MakeLabel(panel, "NEXT STEPS", 9, {0.57, 0.64, 0.71})
+    local steps = MakeLabel(panel, "NEXT STEPS", 9, { 0.57, 0.64, 0.71 })
     steps:SetPoint("TOPLEFT", 18, -303)
     labels.guide = {}
     for i = 1, GUIDE_LINES do
-        local line = MakeLabel(panel, "", 10, {0.83, 0.85, 0.91})
+        local line = MakeLabel(panel, "", 10, { 0.83, 0.85, 0.91 })
         line:SetPoint("TOPLEFT", 18, -303 - 15 * i)
         line:SetWidth(274)
         line:SetWordWrap(false)
@@ -478,14 +529,20 @@ local function BuildPanel()
     local tipBackground = tipButton:CreateTexture(nil, "BACKGROUND")
     tipBackground:SetAllPoints()
     tipBackground:SetColorTexture(0.15, 0.18, 0.23, 0.85)
-    labels.tip = MakeLabel(tipButton, "", 10, {0.94, 0.79, 0.49})
+    labels.tip = MakeLabel(tipButton, "", 10, { 0.94, 0.79, 0.49 })
     labels.tip:SetWidth(267)
     labels.tip:SetJustifyH("CENTER")
     labels.tip:SetPoint("CENTER", tipButton, "CENTER", 0, 0)
     labels.tip:SetText(AddonTip())
     lastTipChange = GetTime()
-    tipButton:SetScript("OnEnter", function() tipBackground:SetColorTexture(0.22, 0.26, 0.32, 1) end)
-    tipButton:SetScript("OnLeave", function() tipBackground:SetColorTexture(0.15, 0.18, 0.23, 0.85) end)
+    tipButton:SetScript(
+        "OnEnter",
+        function() tipBackground:SetColorTexture(0.22, 0.26, 0.32, 1) end
+    )
+    tipButton:SetScript(
+        "OnLeave",
+        function() tipBackground:SetColorTexture(0.15, 0.18, 0.23, 0.85) end
+    )
 
     panel:SetScript("OnUpdate", function(_, elapsed)
         tick = tick + elapsed
@@ -601,14 +658,14 @@ local function EnemiesOnYou()
     for i = 1, 40 do
         if IsOnYou("nameplate" .. i) then count = count + 1 end
     end
-    if count == 0 and IsLiveEnemy("target") and Yes(UnitAffectingCombat("target")) then count = 1 end
+    if count == 0 and IsLiveEnemy("target") and Yes(UnitAffectingCombat("target")) then
+        count = 1
+    end
     return count
 end
 
 -- In a group extra mobs and elites are expected, so the solo-only checks are skipped.
-local function IsSolo()
-    return not (IsInGroup and Yes(IsInGroup()))
-end
+local function IsSolo() return not (IsInGroup and Yes(IsInGroup())) end
 
 -- Risk visible at the pull: target level and elite status. How many mobs are on
 -- you is never shown; the health race weighs them by the damage they do.
@@ -617,14 +674,15 @@ local function AssessPull()
     local level, reasons = 0, {}
     local function add(danger, reason)
         level = math.max(level, danger)
-        reasons[#reasons+1] = reason
+        reasons[#reasons + 1] = reason
     end
     local solo = IsSolo()
     if not IsLiveEnemy("target") then return level, reasons, false end
     local targetLevel, myLevel = Number(UnitLevel("target")), Number(UnitLevel("player"))
     if targetLevel == -1 then return 2, reasons, true end
     local class = UnitClassification("target")
-    local elite = not Secret(class) and (class == "elite" or class == "rareelite" or class == "worldboss")
+    local elite = not Secret(class)
+        and (class == "elite" or class == "rareelite" or class == "worldboss")
     local diff = targetLevel and myLevel and targetLevel - myLevel
     if elite and solo and diff and diff >= FIGHT.fleeEliteLevels then
         add(2, string.format("elite +%d", diff))
@@ -654,20 +712,27 @@ local function HealthRace(enemies)
     local them = guid and HealthPct("target")
     local samples = fight.samples
     table.insert(samples, { t = now, me = me, them = them, guid = guid, enemies = enemies })
-    while samples[1] and samples[1].t < now - FIGHT.window do table.remove(samples, 1) end
+    while samples[1] and samples[1].t < now - FIGHT.window do
+        table.remove(samples, 1)
+    end
 
     local first = samples[1]
     if not them or now - first.t < FIGHT.minWindow then return nil end
     -- Oldest reading of the current target; switching targets restarts its history.
     local firstThem
     for _, sample in ipairs(samples) do
-        if sample.guid == guid and sample.them then firstThem = sample; break end
+        if sample.guid == guid and sample.them then
+            firstThem = sample
+            break
+        end
     end
     local span = now - firstThem.t
     if span < FIGHT.minWindow then return nil end
 
     local seen = 0
-    for _, sample in ipairs(samples) do seen = seen + sample.enemies end
+    for _, sample in ipairs(samples) do
+        seen = seen + sample.enemies
+    end
     local myLoss = (first.me - me) * enemies / (seen / #samples)
     local myRate = myLoss / (now - first.t)
     local theirRate = (firstThem.them - them) / span
@@ -675,9 +740,11 @@ local function HealthRace(enemies)
     local theirTime = theirRate > 0 and (them + (enemies - 1) * 100) / theirRate or math.huge
 
     if myLoss >= FIGHT.minDrop and myTime * FIGHT.margin < theirTime then
-        return 2, string.format("FLEE! You die in %s, enemies in %s", Seconds(myTime), Seconds(theirTime))
+        return 2,
+            string.format("FLEE! You die in %s, enemies in %s", Seconds(myTime), Seconds(theirTime))
     elseif myLoss >= FIGHT.minDrop and myTime < theirTime * FIGHT.margin then
-        return 1, string.format("Close fight: you %s, enemies %s", Seconds(myTime), Seconds(theirTime))
+        return 1,
+            string.format("Close fight: you %s, enemies %s", Seconds(myTime), Seconds(theirTime))
     elseif myTime == math.huge then
         return 0, "Winning"
     end
@@ -722,7 +789,9 @@ local function RefreshFight()
         -- The health trend decides, but pull risks stay visible as context.
         level = math.max(raceLevel, math.min(pullLevel, 1))
         text = raceText
-        if raceLevel < 2 and #reasons > 0 then text = text .. "  ·  " .. table.concat(reasons, ", ") end
+        if raceLevel < 2 and #reasons > 0 then
+            text = text .. "  ·  " .. table.concat(reasons, ", ")
+        end
     else
         local me = HealthPct("player")
         level = pullLevel
@@ -734,7 +803,10 @@ local function RefreshFight()
         end
         if not text then
             -- Nothing readable to judge by (e.g. secret health): stay neutral.
-            if not me then SetReadiness("In combat", {0.60, 0.66, 0.72}); return end
+            if not me then
+                SetReadiness("In combat", { 0.60, 0.66, 0.72 })
+                return
+            end
             text = "Fight looks OK"
         end
     end
@@ -751,13 +823,13 @@ end
 -- doesn't have (Find Treasure is a Dwarf racial) simply aren't in the tracking list.
 local KEEP_TRACKING = { 2580, 2481 } -- Find Minerals, Find Treasure
 local TRACKING = {
-    gap = 1.5,   -- seconds between any two switches (the global cooldown)
-    retry = 5,   -- seconds before turning the same type on again
+    gap = 1.5, -- seconds between any two switches (the global cooldown)
+    retry = 5, -- seconds before turning the same type on again
     window = 60, -- this many seconds of attempts are remembered...
-    fights = 3,  -- ...and this many re-enables in it mean two types switch each other off
+    fights = 3, -- ...and this many re-enables in it mean two types switch each other off
 }
-local trackingTries = {}   -- [spellID] = times it was turned on, within the window
-local trackingGaveUp = {}  -- [spellID] = true once it keeps switching a higher one off
+local trackingTries = {} -- [spellID] = times it was turned on, within the window
+local trackingGaveUp = {} -- [spellID] = true once it keeps switching a higher one off
 local trackingBlocked = false
 local trackingPending = false
 local lastTrackingSwitch = -math.huge
@@ -765,15 +837,21 @@ local lastTrackingSwitch = -math.huge
 -- The wanted tracking types this character has, highest priority first.
 local function WantedTracking()
     local found = {}
-    if not (C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo) then return found end
+    if not (C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo) then
+        return found
+    end
     local count = Number(C_Minimap.GetNumTrackingTypes()) or 0
     for _, spellID in ipairs(KEEP_TRACKING) do
         local name = SpellName(spellID)
         for index = 1, count do
             local info = C_Minimap.GetTrackingInfo(index)
-            if info and not Secret(info.active)
-                and (info.spellID == spellID or (name and info.name == name)) then
-                found[#found+1] = { index = index, spellID = spellID, name = info.name, active = info.active }
+            if
+                info
+                and not Secret(info.active)
+                and (info.spellID == spellID or (name and info.name == name))
+            then
+                found[#found + 1] =
+                    { index = index, spellID = spellID, name = info.name, active = info.active }
                 break
             end
         end
@@ -785,7 +863,10 @@ local KeepTracking
 local function KeepTrackingSoon(delay)
     if trackingPending then return end
     trackingPending = true
-    C_Timer.After(delay, function() trackingPending = false; KeepTracking() end)
+    C_Timer.After(delay, function()
+        trackingPending = false
+        KeepTracking()
+    end)
 end
 
 -- Turns one wanted type back on per pass: where tracking is a cast, the next one
@@ -795,7 +876,10 @@ function KeepTracking()
     if not (C_Minimap and C_Minimap.SetTracking) then return end
     if InCombatLockdown() or UnitIsDeadOrGhost("player") then return end
     -- Never interrupt a mining cast.
-    if (UnitCastingInfo and UnitCastingInfo("player")) or (UnitChannelInfo and UnitChannelInfo("player")) then
+    if
+        (UnitCastingInfo and UnitCastingInfo("player"))
+        or (UnitChannelInfo and UnitChannelInfo("player"))
+    then
         KeepTrackingSoon(1)
         return
     end
@@ -806,13 +890,15 @@ function KeepTracking()
     end
     local managed = {}
     for _, entry in ipairs(WantedTracking()) do
-        if not trackingGaveUp[entry.spellID] then managed[#managed+1] = entry end
+        if not trackingGaveUp[entry.spellID] then managed[#managed + 1] = entry end
     end
     for _, entry in ipairs(managed) do
         if not entry.active then
             local tries = trackingTries[entry.spellID] or {}
             trackingTries[entry.spellID] = tries
-            while tries[1] and tries[1] < now - TRACKING.window do table.remove(tries, 1) end
+            while tries[1] and tries[1] < now - TRACKING.window do
+                table.remove(tries, 1)
+            end
             local wait = tries[#tries] and tries[#tries] + TRACKING.retry - now
             if wait and wait > 0 then
                 KeepTrackingSoon(wait)
@@ -820,13 +906,20 @@ function KeepTracking()
             end
             if #tries >= TRACKING.fights and #managed > 1 then
                 -- Only one can be on at a time here: keep the highest priority one.
-                for i = 2, #managed do trackingGaveUp[managed[i].spellID] = true end
+                for i = 2, #managed do
+                    trackingGaveUp[managed[i].spellID] = true
+                end
                 trackingTries[managed[1].spellID] = {}
-                Print(string.format("Only one tracking type can be on at a time; keeping %s on.", managed[1].name))
+                Print(
+                    string.format(
+                        "Only one tracking type can be on at a time; keeping %s on.",
+                        managed[1].name
+                    )
+                )
                 KeepTrackingSoon(1)
                 return
             end
-            tries[#tries+1] = now
+            tries[#tries + 1] = now
             lastTrackingSwitch = now
             C_Minimap.SetTracking(entry.index, true)
             KeepTrackingSoon(TRACKING.gap)
@@ -885,19 +978,36 @@ local GUIDE_DUNGEONS = {
 -- turned in (objectives done, or `item` in your bags), `pickup` while it isn't
 -- in your log yet. Turned-in quests disappear.
 local GUIDE_QUESTS = {
-    { id = 1681, level = 10, item = 6800, todo = "Ironband's Compound: Umbral Ore, east Dun Morogh",
-      ready = "Umbral Ore to Tormus Deepforge (Ironforge)" },
+    {
+        id = 1681,
+        level = 10,
+        item = 6800,
+        todo = "Ironband's Compound: Umbral Ore, east Dun Morogh",
+        ready = "Umbral Ore to Tormus Deepforge (Ironforge)",
+    },
     { id = 414, level = 10, todo = "Stout to Kadrell: deliver the cask in Thelsamar" },
-    { id = 96393, level = 13, todo = "Hall of Thanes: kill Durgen Dirgehammer",
-      ready = "Durgen's head to King Magni: Ironforge Greathammer" },
-    { id = 96403, level = 13, todo = "Hall of Thanes: 8 Dwarven Heirlooms",
-      pickup = "Important Heirlooms: Thom Filch, by the Hall of Thanes bridge" },
+    {
+        id = 96393,
+        level = 13,
+        todo = "Hall of Thanes: kill Durgen Dirgehammer",
+        ready = "Durgen's head to King Magni: Ironforge Greathammer",
+    },
+    {
+        id = 96403,
+        level = 13,
+        todo = "Hall of Thanes: 8 Dwarven Heirlooms",
+        pickup = "Important Heirlooms: Thom Filch, by the Hall of Thanes bridge",
+    },
     { id = 96394, level = 13, todo = "Hall of Thanes: The Restless Dead (inside)" },
     { id = 96395, level = 13, todo = "Hall of Thanes: kill Faldrim Anvilmar" },
     { id = 312, level = 14, todo = "MacGrann's Stash: yeti cave, Dun Morogh (careful)" },
 }
 local GUIDE_FOCUS = {
-    { 10, 60, "Weapon damage is nearly all of your damage: upgrade weapons first (slow two-handers)." },
+    {
+        10,
+        60,
+        "Weapon damage is nearly all of your damage: upgrade weapons first (slow two-handers).",
+    },
     { 10, 60, "Fight mobs at or below your level: Forever's attack table punishes higher ones." },
     { 1, 60, "Rest at a campfire between sessions, and eat crafted food for its XP bonus." },
     { 1, 60, "Keep Cooking and First Aid up: food buffs, campfires and bandages save downtime." },
@@ -909,24 +1019,70 @@ local GUIDE_FOCUS = {
 -- talent early so the next one comes first; it's finished later in the list.
 -- Names that don't exist on your client are skipped.
 local TALENT_BUILDS = {
-    arms = { label = "Arms", tab = 1, picks = {
-        { "Improved Rend" }, { "Deflection", 2 }, { "Improved Tactical Mastery" }, { "Anger Management" },
-        { "Deep Wounds" }, { "Two-Handed Weapon Specialization" }, { "Bloodthrill" }, { "Sweeping Strikes" },
-        { "Weaponmaster" }, { "Mortal Strike" }, { "Impale" }, { "Improved Overpower" }, { "Improved Slam" },
-        { "Deflection" }, { "Unbridled Wrath" }, { "Cruelty" }, { "Enrage" },
-    } },
-    prot = { label = "Protection", tab = 3, picks = {
-        { "Shield Specialization" }, { "Improved Thunder Clap" }, { "Improved Bloodrage" },
-        { "Master of Defense" }, { "Improved Revenge" }, { "Vanguard" }, { "Focused Rage" }, { "Bastion" },
-        { "Booming Voice" }, { "Improved Sunder Armor" }, { "Iron Will" },
-        { "Cruelty" }, { "Enrage" }, { "Blood Craze" },
-    } },
-    fury = { label = "Fury", tab = 2, picks = {
-        { "Cruelty" }, { "Furious Precision" }, { "Dual Wield Specialization" }, { "Piercing Howl" },
-        { "Unbridled Wrath" }, { "Enrage" }, { "Blood Craze" }, { "Death Wish" }, { "Gore Drinker" },
-        { "Raging Blows" }, { "Whirlwind" }, { "Improved Whirlwind" }, { "Bloodthirst" }, { "Flurry" },
-        { "Lingering Rage" },
-    } },
+    arms = {
+        label = "Arms",
+        tab = 1,
+        picks = {
+            { "Improved Rend" },
+            { "Deflection", 2 },
+            { "Improved Tactical Mastery" },
+            { "Anger Management" },
+            { "Deep Wounds" },
+            { "Two-Handed Weapon Specialization" },
+            { "Bloodthrill" },
+            { "Sweeping Strikes" },
+            { "Weaponmaster" },
+            { "Mortal Strike" },
+            { "Impale" },
+            { "Improved Overpower" },
+            { "Improved Slam" },
+            { "Deflection" },
+            { "Unbridled Wrath" },
+            { "Cruelty" },
+            { "Enrage" },
+        },
+    },
+    prot = {
+        label = "Protection",
+        tab = 3,
+        picks = {
+            { "Shield Specialization" },
+            { "Improved Thunder Clap" },
+            { "Improved Bloodrage" },
+            { "Master of Defense" },
+            { "Improved Revenge" },
+            { "Vanguard" },
+            { "Focused Rage" },
+            { "Bastion" },
+            { "Booming Voice" },
+            { "Improved Sunder Armor" },
+            { "Iron Will" },
+            { "Cruelty" },
+            { "Enrage" },
+            { "Blood Craze" },
+        },
+    },
+    fury = {
+        label = "Fury",
+        tab = 2,
+        picks = {
+            { "Cruelty" },
+            { "Furious Precision" },
+            { "Dual Wield Specialization" },
+            { "Piercing Howl" },
+            { "Unbridled Wrath" },
+            { "Enrage" },
+            { "Blood Craze" },
+            { "Death Wish" },
+            { "Gore Drinker" },
+            { "Raging Blows" },
+            { "Whirlwind" },
+            { "Improved Whirlwind" },
+            { "Bloodthirst" },
+            { "Flurry" },
+            { "Lingering Rage" },
+        },
+    },
 }
 local TALENT_LOOKAHEAD = 5
 local guideDirty = true
@@ -968,7 +1124,9 @@ local function QuestLog()
     elseif GetNumQuestLogEntries and GetQuestLogTitle then
         for i = 1, Number((GetNumQuestLogEntries())) or 0 do
             local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
-            if not isHeader and questID then log[questID] = { title = title, complete = isComplete == 1 } end
+            if not isHeader and questID then
+                log[questID] = { title = title, complete = isComplete == 1 }
+            end
         end
     end
     return log
@@ -986,13 +1144,15 @@ local function TrainerSkills(level)
     if type(data) ~= "table" or not IsPlayerSpell then return nil end
     local now, cost, nextLevel = {}, 0, nil
     local levels = {}
-    for spellLevel in pairs(data) do levels[#levels+1] = spellLevel end
+    for spellLevel in pairs(data) do
+        levels[#levels + 1] = spellLevel
+    end
     table.sort(levels)
     for _, spellLevel in ipairs(levels) do
         for spellID, info in pairs(data[spellLevel]) do
             local name = SpellLabel(spellID, info.rank)
             if name and spellLevel <= level and not IsPlayerSpell(spellID) then
-                now[#now+1] = name
+                now[#now + 1] = name
                 cost = cost + (info.cost or 0)
             end
         end
@@ -1001,7 +1161,7 @@ local function TrainerSkills(level)
     table.sort(now)
     local upcoming = {}
     for spellID, info in pairs(nextLevel and data[nextLevel] or {}) do
-        upcoming[#upcoming+1] = SpellLabel(spellID, info.rank)
+        upcoming[#upcoming + 1] = SpellLabel(spellID, info.rank)
     end
     table.sort(upcoming)
     return { now = now, cost = cost, nextLevel = nextLevel, upcoming = upcoming }
@@ -1019,18 +1179,34 @@ local function TraitTalent(configID, nodeID)
     local entryID = (type(node.activeEntry) == "table" and node.activeEntry.entryID)
         or (type(node.entryIDs) == "table" and node.entryIDs[1])
     local entry = entryID and C_Traits.GetEntryInfo(configID, entryID)
-    local definition = type(entry) == "table" and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+    local definition = type(entry) == "table"
+        and entry.definitionID
+        and C_Traits.GetDefinitionInfo(entry.definitionID)
     if type(definition) ~= "table" then return nil end
     local name = definition.overrideName or (definition.spellID and SpellName(definition.spellID))
     if type(name) ~= "string" or Secret(name) or name == "" then return nil end
-    return { name = name, rank = Number(node.currentRank) or Number(node.activeRank) or 0,
+    return {
+        name = name,
+        rank = Number(node.currentRank) or Number(node.activeRank) or 0,
         maxRank = Number(node.maxRanks) or 1,
-        takeable = node.canPurchaseRank == true or (node.isAvailable == true and node.meetsEdgeRequirements ~= false) }
+        takeable = node.canPurchaseRank == true
+            or (node.isAvailable == true and node.meetsEdgeRequirements ~= false),
+    }
 end
 
 local function ReadTraitTree()
-    if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits and C_Traits.GetConfigInfo
-        and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo and C_Traits.GetEntryInfo and C_Traits.GetDefinitionInfo) then
+    if
+        not (
+            C_ClassTalents
+            and C_ClassTalents.GetActiveConfigID
+            and C_Traits
+            and C_Traits.GetConfigInfo
+            and C_Traits.GetTreeNodes
+            and C_Traits.GetNodeInfo
+            and C_Traits.GetEntryInfo
+            and C_Traits.GetDefinitionInfo
+        )
+    then
         return nil
     end
     local configID = Number(C_ClassTalents.GetActiveConfigID())
@@ -1047,7 +1223,7 @@ local function ReadTraitTree()
             local talent = TraitTalent(configID, nodeID)
             if talent then
                 tree.byName[TalentKey(talent.name)] = talent
-                tree.all[#tree.all+1] = talent
+                tree.all[#tree.all + 1] = talent
                 tree.total = tree.total + talent.rank
             end
         end
@@ -1055,7 +1231,8 @@ local function ReadTraitTree()
     -- Points per tree (Arms, Fury, Protection) pick the build.
     if C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo then
         for spec = 1, 3 do
-            local ok, _, _, _, _, _, _, spent = pcall(C_SpecializationInfo.GetSpecializationInfo, spec)
+            local ok, _, _, _, _, _, _, spent =
+                pcall(C_SpecializationInfo.GetSpecializationInfo, spec)
             if ok then tree.spent[spec] = Number(spent) or 0 end
         end
     end
@@ -1072,10 +1249,17 @@ local function ReadClassicTree()
         for index = 1, Number(GetNumTalents(tab)) or 0 do
             local name, _, tier, column, rank, maxRank = GetTalentInfo(tab, index)
             if type(name) == "string" and not Secret(name) then
-                local talent = { tab = tab, index = index, name = name, tier = Number(tier) or 1,
-                    rank = Number(rank) or 0, maxRank = Number(maxRank) or 1, prereqs = {} }
+                local talent = {
+                    tab = tab,
+                    index = index,
+                    name = name,
+                    tier = Number(tier) or 1,
+                    rank = Number(rank) or 0,
+                    maxRank = Number(maxRank) or 1,
+                    prereqs = {},
+                }
                 tree.byName[TalentKey(name)] = talent
-                tree.all[#tree.all+1] = talent
+                tree.all[#tree.all + 1] = talent
                 byPos[tab .. ":" .. talent.tier .. ":" .. tostring(Number(column))] = talent
                 tree.spent[tab] = tree.spent[tab] + talent.rank
                 tree.total = tree.total + talent.rank
@@ -1087,8 +1271,11 @@ local function ReadClassicTree()
         for _, talent in ipairs(tree.all) do
             local prereqs = { GetTalentPrereqs(talent.tab, talent.index) }
             for i = 1, #prereqs, 3 do
-                local prereq = byPos[talent.tab .. ":" .. tostring(Number(prereqs[i])) .. ":" .. tostring(Number(prereqs[i+1]))]
-                if prereq then talent.prereqs[#talent.prereqs+1] = prereq end
+                local prereq =
+                    byPos[talent.tab .. ":" .. tostring(Number(prereqs[i])) .. ":" .. tostring(
+                        Number(prereqs[i + 1])
+                    )]
+                if prereq then talent.prereqs[#talent.prereqs + 1] = prereq end
             end
         end
     end
@@ -1101,8 +1288,11 @@ local talentError
 local function TalentTree()
     for _, read in ipairs({ ReadTraitTree, ReadClassicTree }) do
         local ok, tree = pcall(read)
-        if not ok then talentError = tostring(tree)
-        elseif tree and #tree.all > 0 then return tree end
+        if not ok then
+            talentError = tostring(tree)
+        elseif tree and #tree.all > 0 then
+            return tree
+        end
     end
     return nil
 end
@@ -1133,7 +1323,9 @@ local function TalentBuild(tree)
     local best, most = nil, 0
     for key, build in pairs(TALENT_BUILDS) do
         local spent = tree.spent[build.tab] or 0
-        if spent > most then best, most = key, spent end
+        if spent > most then
+            best, most = key, spent
+        end
     end
     if best then return best end
     local offHand = EquipLoc(17)
@@ -1147,7 +1339,9 @@ end
 local function TalentPicks(tree, buildKey, count)
     local perTier = Number(PLAYER_TALENTS_PER_TIER) or 5
     local ranks, spent, picks = {}, {}, {}
-    for tab, points in pairs(tree.spent) do spent[tab] = points end
+    for tab, points in pairs(tree.spent) do
+        spent[tab] = points
+    end
     local function Rank(talent) return ranks[talent] or talent.rank end
     local function Open(talent, cap)
         if Rank(talent) >= math.min(cap or talent.maxRank, talent.maxRank) then return false end
@@ -1164,12 +1358,15 @@ local function TalentPicks(tree, buildKey, count)
         local chosen
         for _, pick in ipairs(TALENT_BUILDS[buildKey].picks) do
             local talent = tree.byName[TalentKey(pick[1])]
-            if talent and Open(talent, pick[2]) then chosen = talent; break end
+            if talent and Open(talent, pick[2]) then
+                chosen = talent
+                break
+            end
         end
         if not chosen then break end
         ranks[chosen] = Rank(chosen) + 1
         if chosen.tab then spent[chosen.tab] = (spent[chosen.tab] or 0) + 1 end
-        picks[#picks+1] = { talent = chosen, rank = ranks[chosen] }
+        picks[#picks + 1] = { talent = chosen, rank = ranks[chosen] }
     end
     return picks
 end
@@ -1180,7 +1377,11 @@ local function FormatPicks(picks, from, to)
     for i = from, math.min(to, #picks) do
         local pick = picks[i]
         local text = string.format("%s %d/%d", pick.talent.name, pick.rank, pick.talent.maxRank)
-        if last == pick.talent then parts[#parts] = text else parts[#parts+1] = text end
+        if last == pick.talent then
+            parts[#parts] = text
+        else
+            parts[#parts + 1] = text
+        end
         last = pick.talent
     end
     return table.concat(parts, ", ")
@@ -1192,16 +1393,21 @@ local function Describe(...)
     local parts = {}
     for i = 1, select("#", ...) do
         local value = select(i, ...)
-        if Secret(value) then parts[i] = "<secret>"
+        if Secret(value) then
+            parts[i] = "<secret>"
         elseif type(value) == "table" then
             local fields = {}
             for k, v in pairs(value) do
-                fields[#fields+1] = tostring(k) .. "=" .. (Secret(v) and "<secret>" or tostring(v))
+                fields[#fields + 1] = tostring(k)
+                    .. "="
+                    .. (Secret(v) and "<secret>" or tostring(v))
                 if #fields >= 40 then break end
             end
             table.sort(fields)
             parts[i] = "{" .. table.concat(fields, ", ") .. "}"
-        else parts[i] = tostring(value) end
+        else
+            parts[i] = tostring(value)
+        end
     end
     return table.concat(parts, " | ")
 end
@@ -1211,28 +1417,36 @@ local function Pack(...) return { n = select("#", ...), ... } end
 local function Probe()
     local out = {}
     local function Try(label, fn, ...)
-        if type(fn) ~= "function" then out[#out+1] = label .. ": missing"; return end
+        if type(fn) ~= "function" then
+            out[#out + 1] = label .. ": missing"
+            return
+        end
         local results = Pack(pcall(fn, ...))
         if results[1] then
-            out[#out+1] = label .. ": " .. Describe(unpack(results, 2, results.n))
+            out[#out + 1] = label .. ": " .. Describe(unpack(results, 2, results.n))
         else
-            out[#out+1] = label .. ": ERROR " .. tostring(results[2])
+            out[#out + 1] = label .. ": ERROR " .. tostring(results[2])
         end
         return unpack(results, 2, results.n)
     end
     local function Keys(label, tbl)
-        if type(tbl) ~= "table" then out[#out+1] = label .. ": missing"; return end
+        if type(tbl) ~= "table" then
+            out[#out + 1] = label .. ": missing"
+            return
+        end
         local keys = {}
-        for k in pairs(tbl) do keys[#keys+1] = tostring(k) end
+        for k in pairs(tbl) do
+            keys[#keys + 1] = tostring(k)
+        end
         table.sort(keys)
-        out[#out+1] = label .. " keys: " .. table.concat(keys, ", ")
+        out[#out + 1] = label .. " keys: " .. table.concat(keys, ", ")
     end
-    out[#out+1] = "version " .. VERSION .. ", level " .. tostring(UnitLevel("player"))
+    out[#out + 1] = "version " .. VERSION .. ", level " .. tostring(UnitLevel("player"))
     if GetBuildInfo then Try("GetBuildInfo", GetBuildInfo) end
-    out[#out+1] = "last talent error: " .. tostring(talentError)
+    out[#out + 1] = "last talent error: " .. tostring(talentError)
     Try("UnitCharacterPoints", UnitCharacterPoints, "player")
     Try("GetUnspentTalentPoints", GetUnspentTalentPoints)
-    out[#out+1] = "PLAYER_TALENTS_PER_TIER: " .. tostring(PLAYER_TALENTS_PER_TIER)
+    out[#out + 1] = "PLAYER_TALENTS_PER_TIER: " .. tostring(PLAYER_TALENTS_PER_TIER)
     local tabs = Try("GetNumTalentTabs", GetNumTalentTabs)
     Try("GetTalentTabInfo(1)", GetTalentTabInfo, 1)
     Try("GetTalentTabInfo{1}", GetTalentTabInfo, { specializationIndex = 1 })
@@ -1246,25 +1460,37 @@ local function Probe()
     Try("GetTalentInfo{tab1,1}", GetTalentInfo, { specializationIndex = 1, talentIndex = 1 })
     Keys("C_SpecializationInfo", C_SpecializationInfo)
     if C_SpecializationInfo then
-        Try("C_SpecializationInfo.GetNumSpecializations", C_SpecializationInfo.GetNumSpecializations)
+        Try(
+            "C_SpecializationInfo.GetNumSpecializations",
+            C_SpecializationInfo.GetNumSpecializations
+        )
         Try("C_SpecializationInfo.GetSpecialization", C_SpecializationInfo.GetSpecialization)
         for i = 1, 3 do
-            Try("C_SpecializationInfo.GetSpecializationInfo{" .. i .. "}", C_SpecializationInfo.GetSpecializationInfo,
-                { specializationIndex = i })
+            Try(
+                "C_SpecializationInfo.GetSpecializationInfo{" .. i .. "}",
+                C_SpecializationInfo.GetSpecializationInfo,
+                { specializationIndex = i }
+            )
         end
-        Try("C_SpecializationInfo.GetTalentInfo{1,1}", C_SpecializationInfo.GetTalentInfo,
-            { tier = 1, column = 1, specializationIndex = 1 })
+        Try(
+            "C_SpecializationInfo.GetTalentInfo{1,1}",
+            C_SpecializationInfo.GetTalentInfo,
+            { tier = 1, column = 1, specializationIndex = 1 }
+        )
     end
     Keys("C_ClassTalents", C_ClassTalents)
-    local configID = C_ClassTalents and Try("C_ClassTalents.GetActiveConfigID", C_ClassTalents.GetActiveConfigID)
+    local configID = C_ClassTalents
+        and Try("C_ClassTalents.GetActiveConfigID", C_ClassTalents.GetActiveConfigID)
     if C_Traits and Number(configID) then
         local config = Try("C_Traits.GetConfigInfo", C_Traits.GetConfigInfo, configID)
         local treeID = type(config) == "table" and config.treeIDs and config.treeIDs[1]
         local nodes = treeID and Try("C_Traits.GetTreeNodes", C_Traits.GetTreeNodes, treeID)
         for i = 1, math.min(type(nodes) == "table" and #nodes or 0, 3) do
-            local node = Try("C_Traits.GetNodeInfo #" .. i, C_Traits.GetNodeInfo, configID, nodes[i])
+            local node =
+                Try("C_Traits.GetNodeInfo #" .. i, C_Traits.GetNodeInfo, configID, nodes[i])
             local entryID = type(node) == "table" and node.entryIDs and node.entryIDs[1]
-            local entry = entryID and Try("C_Traits.GetEntryInfo", C_Traits.GetEntryInfo, configID, entryID)
+            local entry = entryID
+                and Try("C_Traits.GetEntryInfo", C_Traits.GetEntryInfo, configID, entryID)
             if type(entry) == "table" and entry.definitionID then
                 Try("C_Traits.GetDefinitionInfo", C_Traits.GetDefinitionInfo, entry.definitionID)
             end
@@ -1272,27 +1498,46 @@ local function Probe()
     end
     if C_SpecializationInfo then
         for i = 1, 3 do
-            Try("C_SpecializationInfo.GetSpecializationInfo(" .. i .. ")", C_SpecializationInfo.GetSpecializationInfo, i)
+            Try(
+                "C_SpecializationInfo.GetSpecializationInfo(" .. i .. ")",
+                C_SpecializationInfo.GetSpecializationInfo,
+                i
+            )
         end
     end
     -- What the advisor makes of it.
     local tree = TalentTree()
     if tree then
-        out[#out+1] = string.format("advisor: %d talents, unspent %s, spent %s/%s/%s, build %s", #tree.all,
-            tostring(tree.unspent), tostring(tree.spent[1]), tostring(tree.spent[2]), tostring(tree.spent[3]),
-            TalentBuild(tree))
+        out[#out + 1] = string.format(
+            "advisor: %d talents, unspent %s, spent %s/%s/%s, build %s",
+            #tree.all,
+            tostring(tree.unspent),
+            tostring(tree.spent[1]),
+            tostring(tree.spent[2]),
+            tostring(tree.spent[3]),
+            TalentBuild(tree)
+        )
         local names = {}
         for _, talent in ipairs(tree.all) do
-            names[#names+1] = string.format("%s %d/%d%s", talent.name, talent.rank, talent.maxRank,
-                talent.takeable and " open" or "")
+            names[#names + 1] = string.format(
+                "%s %d/%d%s",
+                talent.name,
+                talent.rank,
+                talent.maxRank,
+                talent.takeable and " open" or ""
+            )
         end
-        out[#out+1] = "talents: " .. table.concat(names, "; ")
+        out[#out + 1] = "talents: " .. table.concat(names, "; ")
     else
-        out[#out+1] = "advisor: no talent tree read (" .. tostring(talentError) .. ")"
+        out[#out + 1] = "advisor: no talent tree read (" .. tostring(talentError) .. ")"
     end
     saved.probe = out
-    Print(string.format("Talent probe saved (%d lines). Type /reload so it's written to disk.", #out))
-    for i = 1, math.min(#out, 8) do Print("  " .. out[i]) end
+    Print(
+        string.format("Talent probe saved (%d lines). Type /reload so it's written to disk.", #out)
+    )
+    for i = 1, math.min(#out, 8) do
+        Print("  " .. out[i])
+    end
 end
 
 local function InBand(level, entry) return level >= entry[1] and level <= entry[2] end
@@ -1320,20 +1565,25 @@ local function BuildGuide()
             milestone[quest.id] = true
             local entry = log[quest.id]
             if entry and (entry.complete or (quest.item and ItemCount(quest.item) > 0)) then
-                guide.ready[#guide.ready+1] = quest.ready or quest.todo
+                guide.ready[#guide.ready + 1] = quest.ready or quest.todo
             elseif entry then
-                guide.todo[#guide.todo+1] = quest.todo
+                guide.todo[#guide.todo + 1] = quest.todo
             elseif quest.pickup and level >= quest.level and not QuestDone(quest.id) then
-                guide.pickup[#guide.pickup+1] = quest.pickup
+                guide.pickup[#guide.pickup + 1] = quest.pickup
             end
         end
         for _, zone in ipairs(GUIDE_ZONES) do
-            if InBand(level, zone) then guide.zone = string.format("%s (%d-%d)", zone[3], zone[1], zone[2]) end
-            if zone[1] > level and not guide.nextZone then guide.nextZone = string.format("%s at %d", zone[3], zone[1]) end
+            if InBand(level, zone) then
+                guide.zone = string.format("%s (%d-%d)", zone[3], zone[1], zone[2])
+            end
+            if zone[1] > level and not guide.nextZone then
+                guide.nextZone = string.format("%s at %d", zone[3], zone[1])
+            end
         end
         for _, dungeon in ipairs(GUIDE_DUNGEONS) do
             if InBand(level, dungeon) and not (dungeon[5] and QuestDone(dungeon[5])) then
-                guide.dungeons[#guide.dungeons+1] = string.format("%s (%d-%d): %s", dungeon[3], dungeon[1], dungeon[2], dungeon[4])
+                guide.dungeons[#guide.dungeons + 1] =
+                    string.format("%s (%d-%d): %s", dungeon[3], dungeon[1], dungeon[2], dungeon[4])
             end
         end
     end
@@ -1342,8 +1592,8 @@ local function BuildGuide()
     local newZones, notes = {}, {}
     for _, zone in ipairs(GUIDE_NEW_ZONES) do
         if InBand(level, zone) then
-            newZones[#newZones+1] = string.format("%s (%d-%d)", zone[3], zone[1], zone[2])
-            if zone[4] then notes[#notes+1] = zone[3] .. ": " .. zone[4] end
+            newZones[#newZones + 1] = string.format("%s (%d-%d)", zone[3], zone[1], zone[2])
+            if zone[4] then notes[#notes + 1] = zone[3] .. ": " .. zone[4] end
         elseif zone[1] > level and not guide.nextNew then
             guide.nextNew = string.format("%s at %d", zone[3], zone[1])
         end
@@ -1355,12 +1605,14 @@ local function BuildGuide()
     -- Any other quest whose objectives are done.
     local finished = {}
     for questID, entry in pairs(log) do
-        if entry.complete and not milestone[questID] and entry.title then finished[#finished+1] = entry.title end
+        if entry.complete and not milestone[questID] and entry.title then
+            finished[#finished + 1] = entry.title
+        end
     end
     table.sort(finished)
     guide.finished = finished
     for _, focus in ipairs(GUIDE_FOCUS) do
-        if InBand(level, focus) then guide.focus[#guide.focus+1] = focus[3] end
+        if InBand(level, focus) then guide.focus[#guide.focus + 1] = focus[3] end
     end
     return guide
 end
@@ -1369,7 +1621,9 @@ end
 local function TalentNow(guide)
     local points = guide.talents
     local text = guide.picks and FormatPicks(guide.picks, 1, points) or ""
-    if text == "" then return string.format("Spend %d point%s", points, points > 1 and "s" or "") end
+    if text == "" then
+        return string.format("Spend %d point%s", points, points > 1 and "s" or "")
+    end
     local planned = math.min(points, #guide.picks)
     if planned < points then text = text .. string.format(", +%d your pick", points - planned) end
     return text
@@ -1397,11 +1651,16 @@ end
 
 local function GuideLines(guide)
     local lines = {}
-    local function add(tag, text) if text then lines[#lines+1] = Colored(tag, text) end end
+    local function add(tag, text)
+        if text then lines[#lines + 1] = Colored(tag, text) end
+    end
     if guide.talents then add("Talents", TalentNow(guide)) end
     add("Turn in", guide.ready[1])
     if not guide.ready[1] and #guide.finished > 0 then
-        add("Turn in", string.format("%d done: %s", #guide.finished, table.concat(guide.finished, ", ")))
+        add(
+            "Turn in",
+            string.format("%d done: %s", #guide.finished, table.concat(guide.finished, ", "))
+        )
     end
     local skills = guide.skills
     if skills and #skills.now > 0 then
@@ -1410,9 +1669,14 @@ local function GuideLines(guide)
     add("Quest", guide.todo[1] or guide.pickup[1])
     add("Dungeon", guide.dungeons[1])
     if skills and #skills.now == 0 and skills.nextLevel then
-        add("Next", string.format("at %d: %s", skills.nextLevel, table.concat(skills.upcoming, ", ")))
+        add(
+            "Next",
+            string.format("at %d: %s", skills.nextLevel, table.concat(skills.upcoming, ", "))
+        )
     end
-    while #lines > GUIDE_LINES - 1 do table.remove(lines) end
+    while #lines > GUIDE_LINES - 1 do
+        table.remove(lines)
+    end
     add("Zone", guide.zone)
     return lines
 end
@@ -1421,7 +1685,9 @@ local function RefreshGuide()
     if not labels.guide then return end
     guideDirty, lastGuide = false, GetTime()
     local lines = GuideLines(BuildGuide())
-    for i, label in ipairs(labels.guide) do label:SetText(lines[i] or "") end
+    for i, label in ipairs(labels.guide) do
+        label:SetText(lines[i] or "")
+    end
 end
 
 local function ShowGuide()
@@ -1430,31 +1696,64 @@ local function ShowGuide()
     Print(string.format("Next steps at level %d:", guide.level))
     if guide.talents then Print("  Talents: " .. TalentNow(guide)) end
     if guide.picks and #guide.picks > (guide.talents or 0) then
-        Print(string.format("  Next talents (%s): %s", guide.build,
-            FormatPicks(guide.picks, (guide.talents or 0) + 1, #guide.picks)))
+        Print(
+            string.format(
+                "  Next talents (%s): %s",
+                guide.build,
+                FormatPicks(guide.picks, (guide.talents or 0) + 1, #guide.picks)
+            )
+        )
     end
     if skills then
         if #skills.now > 0 then
-            Print("  Train now: " .. table.concat(skills.now, ", ") .. " (" .. FormatMoney(skills.cost) .. ")")
+            Print(
+                "  Train now: "
+                    .. table.concat(skills.now, ", ")
+                    .. " ("
+                    .. FormatMoney(skills.cost)
+                    .. ")"
+            )
         end
         if skills.nextLevel then
-            Print(string.format("  New skills at %d: %s", skills.nextLevel, table.concat(skills.upcoming, ", ")))
+            Print(
+                string.format(
+                    "  New skills at %d: %s",
+                    skills.nextLevel,
+                    table.concat(skills.upcoming, ", ")
+                )
+            )
         end
     else
         Print("  Install TrainerSpells to see trainer skills here.")
     end
-    for _, text in ipairs(guide.ready) do Print("  Turn in: " .. text) end
-    if #guide.finished > 0 then Print("  Done, turn in: " .. table.concat(guide.finished, ", ")) end
-    for _, text in ipairs(guide.todo) do Print("  Quest: " .. text) end
-    for _, text in ipairs(guide.pickup) do Print("  Pick up: " .. text) end
-    if guide.zone then
-        Print("  Zone: " .. guide.zone .. (guide.route and ("; or " .. guide.route) or "")
-            .. (guide.nextZone and ("; then " .. guide.nextZone) or ""))
+    for _, text in ipairs(guide.ready) do
+        Print("  Turn in: " .. text)
     end
-    for _, text in ipairs(guide.zoneNotes) do Print("  New zone: " .. text) end
+    if #guide.finished > 0 then Print("  Done, turn in: " .. table.concat(guide.finished, ", ")) end
+    for _, text in ipairs(guide.todo) do
+        Print("  Quest: " .. text)
+    end
+    for _, text in ipairs(guide.pickup) do
+        Print("  Pick up: " .. text)
+    end
+    if guide.zone then
+        Print(
+            "  Zone: "
+                .. guide.zone
+                .. (guide.route and ("; or " .. guide.route) or "")
+                .. (guide.nextZone and ("; then " .. guide.nextZone) or "")
+        )
+    end
+    for _, text in ipairs(guide.zoneNotes) do
+        Print("  New zone: " .. text)
+    end
     if guide.nextNew then Print("  Next new zone: " .. guide.nextNew) end
-    for _, text in ipairs(guide.dungeons) do Print("  Dungeon: " .. text) end
-    for _, text in ipairs(guide.focus) do Print("  Focus: " .. text) end
+    for _, text in ipairs(guide.dungeons) do
+        Print("  Dungeon: " .. text)
+    end
+    for _, text in ipairs(guide.focus) do
+        Print("  Focus: " .. text)
+    end
 end
 
 -- Out of combat: the between-pulls checklist. In combat: the fight verdict.
@@ -1462,7 +1761,7 @@ local function RefreshReadiness()
     if not labels.ready then return end
     if UnitIsDeadOrGhost("player") then
         EndFight()
-        SetReadiness("", {1, 1, 1})
+        SetReadiness("", { 1, 1, 1 })
         return
     end
     local inCombat = UnitAffectingCombat("player")
@@ -1477,39 +1776,39 @@ local function RefreshReadiness()
     if trackingBlocked and saved.keepTracking ~= false then
         -- The game wouldn't let us switch it on, so remind instead.
         for _, entry in ipairs(WantedTracking()) do
-            if not entry.active then alerts[#alerts+1] = entry.name .. " off" end
+            if not entry.active then alerts[#alerts + 1] = entry.name .. " off" end
         end
     end
     if not IsPlayerSpell or IsPlayerSpell(BATTLE_SHOUT_ID) then
         local remaining = BattleShoutRemaining()
         if remaining == 0 then
-            alerts[#alerts+1] = "Battle Shout missing"
+            alerts[#alerts + 1] = "Battle Shout missing"
         elseif remaining and remaining < READY.shoutSeconds then
-            alerts[#alerts+1] = "Battle Shout ending"
+            alerts[#alerts + 1] = "Battle Shout ending"
         end
     end
 
     local pct = HealthPct("player")
     if pct and pct < READY.healthPct then
-        alerts[#alerts+1] = string.format("Eat/bandage (%d%% HP)", math.floor(pct))
+        alerts[#alerts + 1] = string.format("Eat/bandage (%d%% HP)", math.floor(pct))
     end
 
     local durability = LowestDurabilityPct()
     if durability and durability < 1 then
-        alerts[#alerts+1] = "Broken gear!"
+        alerts[#alerts + 1] = "Broken gear!"
     elseif durability and durability < READY.durabilityPct then
-        alerts[#alerts+1] = string.format("Repair soon (%d%%)", math.floor(durability))
+        alerts[#alerts + 1] = string.format("Repair soon (%d%%)", math.floor(durability))
     end
 
     local free = FreeBagSlots()
     if free and free <= READY.freeBagSlots then
-        alerts[#alerts+1] = string.format("Bags: %d free", free)
+        alerts[#alerts + 1] = string.format("Bags: %d free", free)
     end
 
     if #alerts == 0 then
-        SetReadiness("Ready to pull", {0.55, 0.85, 0.55})
+        SetReadiness("Ready to pull", { 0.55, 0.85, 0.55 })
     else
-        SetReadiness(table.concat(alerts, "  ·  "), {1.0, 0.62, 0.25})
+        SetReadiness(table.concat(alerts, "  ·  "), { 1.0, 0.62, 0.25 })
     end
 end
 
@@ -1542,8 +1841,13 @@ function WPL.Refresh()
         labels.ttl:SetText("Level in --")
     end
     labels.total:SetText(FormatNumber(session.xpGained))
-    labels.sources:SetText(string.format("XP from quests %s  ·  kills & other %s",
-        FormatNumber(session.questXP), FormatNumber(math.max(0, session.xpGained - session.questXP))))
+    labels.sources:SetText(
+        string.format(
+            "XP from quests %s  ·  kills & other %s",
+            FormatNumber(session.questXP),
+            FormatNumber(math.max(0, session.xpGained - session.questXP))
+        )
+    )
     labels.deaths:SetText(tostring(session.deaths))
     labels.mine:SetText(tostring(session.miningCasts))
     labels.ores:SetText("Ore looted: " .. tostring(session.oreLooted))
@@ -1553,7 +1857,7 @@ end
 local function IsSelfLootMessage(message)
     if type(message) ~= "string" or Secret(message) then return false end
     -- Blizzard's self-loot global strings are localized and start with a stable prefix.
-    for _, template in ipairs({LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE}) do
+    for _, template in ipairs({ LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE }) do
         if type(template) == "string" then
             local prefix = template:match("^(.-)%%s")
             if prefix and prefix ~= "" and message:sub(1, #prefix) == prefix then return true end
@@ -1575,7 +1879,7 @@ local function TrackLoot(message)
     WPL.Refresh()
 end
 
-local function TrackMiningCast(unit, castGUID, spellID)
+local function TrackMiningCast(unit, _, spellID) -- second arg is the cast GUID
     if unit ~= "player" or Secret(spellID) then return end
     miningName = miningName or SpellName(MINING_SPELL_ID)
     local name = SpellName(spellID)
@@ -1592,15 +1896,20 @@ end
 local function ShowStats()
     local summary = string.format(
         "Session: %s | XP %s (%s/h, last 10 min %s/h) | quest XP %s | deaths %d | mining casts %d | ore looted %d",
-        FormatTime(GetElapsed()), FormatNumber(session.xpGained),
-        FormatNumber(XPPerHour()), FormatNumber(RecentXPPerHour()), FormatNumber(session.questXP),
-        session.deaths, session.miningCasts, session.oreLooted
+        FormatTime(GetElapsed()),
+        FormatNumber(session.xpGained),
+        FormatNumber(XPPerHour()),
+        FormatNumber(RecentXPPerHour()),
+        FormatNumber(session.questXP),
+        session.deaths,
+        session.miningCasts,
+        session.oreLooted
     )
     Print(summary)
     local parts = {}
     for id, name in pairs(ORE) do
         local amount = session.ores[id]
-        if amount and amount > 0 then parts[#parts+1] = name .. " " .. amount end
+        if amount and amount > 0 then parts[#parts + 1] = name .. " " .. amount end
     end
     if #parts > 0 then Print("Ore breakdown: " .. table.concat(parts, ", ")) end
 end
@@ -1608,38 +1917,61 @@ end
 local function ShowHistory()
     local history = saved.history
     if not history or #history == 0 then
-        Print("No archived sessions yet. Sessions are archived when you log in again or /wpl reset.")
+        Print(
+            "No archived sessions yet. Sessions are archived when you log in again or /wpl reset."
+        )
         return
     end
     Print(string.format("Last sessions (%d stored in SavedVariables):", #history))
     for i = math.max(1, #history - 4), #history do
         local h = history[i]
-        Print(string.format("%s | %s | lvl %s-%s | XP %s (%s/h) | deaths %d | ore %d",
-            tostring(h.date or "?"), FormatTime(h.duration or 0),
-            tostring(h.startLevel or "?"), tostring(h.endLevel or "?"),
-            FormatNumber(h.xpGained or 0), FormatNumber(h.xpPerHour or 0),
-            h.deaths or 0, h.oreLooted or 0))
+        Print(
+            string.format(
+                "%s | %s | lvl %s-%s | XP %s (%s/h) | deaths %d | ore %d",
+                tostring(h.date or "?"),
+                FormatTime(h.duration or 0),
+                tostring(h.startLevel or "?"),
+                tostring(h.endLevel or "?"),
+                FormatNumber(h.xpGained or 0),
+                FormatNumber(h.xpPerHour or 0),
+                h.deaths or 0,
+                h.oreLooted or 0
+            )
+        )
     end
 end
 
 local function SortedLevels()
     FlushLevelTime()
     local list = {}
-    for level in pairs(saved.levels or {}) do list[#list+1] = level end
+    for level in pairs(saved.levels or {}) do
+        list[#list + 1] = level
+    end
     table.sort(list)
     return list
 end
 
 local function ShowLevels()
     local list = SortedLevels()
-    if #list == 0 then Print("No level data yet."); return end
+    if #list == 0 then
+        Print("No level data yet.")
+        return
+    end
     Print("Time per level (* = addon didn't see the whole level; includes AFK time):")
     for _, level in ipairs(list) do
         local e = saved.levels[level]
         local questPct = e.xp > 0 and math.floor(e.questXP * 100 / e.xp + 0.5) or 0
-        Print(string.format("Level %d%s: %s | XP %s (%d%% quests) | deaths %d",
-            level, e.partial and "*" or "", FormatTime(e.seconds),
-            FormatNumber(e.xp), math.min(100, questPct), e.deaths))
+        Print(
+            string.format(
+                "Level %d%s: %s | XP %s (%d%% quests) | deaths %d",
+                level,
+                e.partial and "*" or "",
+                FormatTime(e.seconds),
+                FormatNumber(e.xp),
+                math.min(100, questPct),
+                e.deaths
+            )
+        )
     end
 end
 
@@ -1659,17 +1991,25 @@ local function ExportStats()
     }
     for id, name in pairs(ORE) do
         local amount = session.ores[id]
-        if amount and amount > 0 then parts[#parts+1] = name .. "=" .. amount end
+        if amount and amount > 0 then parts[#parts + 1] = name .. "=" .. amount end
     end
     -- Compact per-level history: level:seconds:xp:questXP:deaths (* = partial level).
     local levelParts = {}
     for _, level in ipairs(SortedLevels()) do
         local e = saved.levels[level]
-        levelParts[#levelParts+1] = string.format("%d%s:%d:%d:%d:%d",
-            level, e.partial and "*" or "", math.floor(e.seconds), e.xp, e.questXP, e.deaths)
+        levelParts[#levelParts + 1] = string.format(
+            "%d%s:%d:%d:%d:%d",
+            level,
+            e.partial and "*" or "",
+            math.floor(e.seconds),
+            e.xp,
+            e.questXP,
+            e.deaths
+        )
     end
     if #levelParts > 0 then
-        parts[#parts+1] = "Levels(level:seconds:xp:questXP:deaths)=" .. table.concat(levelParts, ",")
+        parts[#parts + 1] = "Levels(level:seconds:xp:questXP:deaths)="
+            .. table.concat(levelParts, ",")
     end
     local export = table.concat(parts, " | ")
     if not WPL.exportBox then
@@ -1677,10 +2017,19 @@ local function ExportStats()
         pop:SetSize(540, 90)
         pop:SetPoint("CENTER")
         pop:SetFrameStrata("DIALOG")
-        pop:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1})
+        pop:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1,
+        })
         pop:SetBackdropColor(0.06, 0.07, 0.09, 0.98)
         pop:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
-        local heading = MakeLabel(pop, "Copy with Ctrl+C / Cmd+C, then paste into ChatGPT", 12, {1,0.77,0.39})
+        local heading = MakeLabel(
+            pop,
+            "Copy with Ctrl+C / Cmd+C, then paste into ChatGPT",
+            12,
+            { 1, 0.77, 0.39 }
+        )
         heading:SetPoint("TOPLEFT", 16, -14)
         -- Single line on purpose: InputBoxTemplate is styled for one line, and
         -- Ctrl+C still copies the whole highlighted text.
@@ -1706,19 +2055,30 @@ local function Cmd(text)
     local command = (text or ""):lower():match("^%s*(.-)%s*$")
     if command == "" or command == "toggle" then
         saved.visible = not panel:IsShown()
-        if saved.visible then panel:Show() else panel:Hide() end
+        if saved.visible then
+            panel:Show()
+        else
+            panel:Hide()
+        end
     elseif command == "show" then
-        saved.visible = true; panel:Show()
+        saved.visible = true
+        panel:Show()
     elseif command == "hide" then
-        saved.visible = false; panel:Hide()
+        saved.visible = false
+        panel:Hide()
     elseif command == "reset" then
         session.duration = math.floor(GetElapsed())
         ArchiveSession(session)
-        NewSession(); WPL.Refresh(); Print("Session archived and statistics reset.")
+        NewSession()
+        WPL.Refresh()
+        Print("Session archived and statistics reset.")
     elseif command == "lock" then
         saved.locked = not saved.locked
         panel:EnableMouse(not saved.locked)
-        Print(saved.locked and "HUD locked. Clicks now pass through it." or "HUD unlocked. Drag with the left mouse button.")
+        Print(
+            saved.locked and "HUD locked. Clicks now pass through it."
+                or "HUD unlocked. Drag with the left mouse button."
+        )
     elseif command == "tip" then
         NextTip()
     elseif command == "stats" then
@@ -1731,8 +2091,10 @@ local function Cmd(text)
         ExportStats()
     elseif command == "center" then
         saved.x, saved.y = 0, 0
-        panel:ClearAllPoints(); panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        panel:Show(); saved.visible = true
+        panel:ClearAllPoints()
+        panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        panel:Show()
+        saved.visible = true
     elseif command == "probe" then
         Probe()
     elseif command == "guide" or command == "talents" then
@@ -1749,18 +2111,26 @@ local function Cmd(text)
         else
             Print("/wpl build arms | fury | prot | auto")
         end
-        guideDirty = true; WPL.Refresh()
+        guideDirty = true
+        WPL.Refresh()
     elseif command == "track" then
         saved.keepTracking = saved.keepTracking == false
         trackingGaveUp, trackingTries = {}, {}
-        Print(saved.keepTracking and "Keeping Find Minerals / Find Treasure on." or "No longer changing minimap tracking.")
+        Print(
+            saved.keepTracking and "Keeping Find Minerals / Find Treasure on."
+                or "No longer changing minimap tracking."
+        )
         KeepTracking()
     elseif command == "debug" then
         saved.debug = not saved.debug
         Print(saved.debug and "Mining debug ON (prints spell IDs)." or "Mining debug OFF.")
     elseif command == "help" then
-        Print("/wpl [toggle | show | hide | stats | history | levels | export | reset | tip | lock | center | guide | talents | build | track | debug | help]")
-        Print("Ore is counted from YOUR loot messages. Mining casts are attempts, not unique veins.")
+        Print(
+            "/wpl [toggle | show | hide | stats | history | levels | export | reset | tip | lock | center | guide | talents | build | track | debug | help]"
+        )
+        Print(
+            "Ore is counted from YOUR loot messages. Mining casts are attempts, not unique veins."
+        )
     else
         Print("Unknown command. Type /wpl help.")
     end
@@ -1809,9 +2179,18 @@ events:SetScript("OnEvent", function(self, event, ...)
         -- Anything that changes the next steps.
         -- Some of these don't exist on every client, and registering an unknown
         -- event is an error.
-        for _, guideEvent in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_LOG_UPDATE",
-            "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED",
-            "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "PLAYER_TALENT_UPDATE" }) do
+        for _, guideEvent in ipairs({
+            "QUEST_ACCEPTED",
+            "QUEST_REMOVED",
+            "QUEST_LOG_UPDATE",
+            "BAG_UPDATE_DELAYED",
+            "SPELLS_CHANGED",
+            "CHARACTER_POINTS_CHANGED",
+            "TRAIT_CONFIG_UPDATED",
+            "TRAIT_NODE_CHANGED",
+            "TRAIT_TREE_CURRENCY_INFO_UPDATED",
+            "PLAYER_TALENT_UPDATE",
+        }) do
             pcall(self.RegisterEvent, self, guideEvent)
         end
         WPL.Refresh()
@@ -1821,11 +2200,20 @@ events:SetScript("OnEvent", function(self, event, ...)
     end
 
     if not session then return end
-    if event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or event == "QUEST_LOG_UPDATE"
-        or event == "BAG_UPDATE_DELAYED" or event == "SPELLS_CHANGED" or event == "CHARACTER_POINTS_CHANGED"
-        or event == "TRAIT_CONFIG_UPDATED" or event == "TRAIT_NODE_CHANGED"
-        or event == "TRAIT_TREE_CURRENCY_INFO_UPDATED" or event == "PLAYER_TALENT_UPDATE"
-        or event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" then
+    if
+        event == "QUEST_ACCEPTED"
+        or event == "QUEST_REMOVED"
+        or event == "QUEST_LOG_UPDATE"
+        or event == "BAG_UPDATE_DELAYED"
+        or event == "SPELLS_CHANGED"
+        or event == "CHARACTER_POINTS_CHANGED"
+        or event == "TRAIT_CONFIG_UPDATED"
+        or event == "TRAIT_NODE_CHANGED"
+        or event == "TRAIT_TREE_CURRENCY_INFO_UPDATED"
+        or event == "PLAYER_TALENT_UPDATE"
+        or event == "QUEST_TURNED_IN"
+        or event == "PLAYER_LEVEL_UP"
+    then
         guideDirty = true
     end
     if event == "PLAYER_XP_UPDATE" then
@@ -1843,7 +2231,10 @@ events:SetScript("OnEvent", function(self, event, ...)
         -- later so the gain shows without waiting for the next kill; SampleXP
         -- ignores stale values, so this can't double-count.
         C_Timer.After(1, function()
-            SampleXP(); guideDirty = true; WPL.Refresh(); AnnounceTalents(true)
+            SampleXP()
+            guideDirty = true
+            WPL.Refresh()
+            AnnounceTalents(true)
             if newLevel then AnnounceNewZones(newLevel) end
         end)
         if labels.tip then labels.tip:SetText(AddonTip()) end
@@ -1867,7 +2258,11 @@ events:SetScript("OnEvent", function(self, event, ...)
         FlushLevelTime()
     elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
         RefreshReadiness()
-    elseif event == "MINIMAP_UPDATE_TRACKING" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+    elseif
+        event == "MINIMAP_UPDATE_TRACKING"
+        or event == "PLAYER_ALIVE"
+        or event == "PLAYER_UNGHOST"
+    then
         KeepTracking()
     elseif event == "ADDON_ACTION_BLOCKED" then
         local addon = ...
