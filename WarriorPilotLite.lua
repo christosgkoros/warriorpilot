@@ -315,7 +315,7 @@ local function SampleXP()
     local level = Number(UnitLevel("player"))
     if not xp or not xpMax or not level then return end
 
-    local gained = 0
+    local gained
     if level > session.lastLevel then
         -- XP max grows every level; if it hasn't changed yet the XP values are stale.
         if xpMax == session.lastXPMax then return end
@@ -1575,7 +1575,7 @@ local function TrackLoot(message)
     WPL.Refresh()
 end
 
-local function TrackMiningCast(unit, castGUID, spellID)
+local function TrackMiningCast(unit, _, spellID) -- second arg is the cast GUID
     if unit ~= "player" or Secret(spellID) then return end
     miningName = miningName or SpellName(MINING_SPELL_ID)
     local name = SpellName(spellID)
